@@ -68,7 +68,7 @@ Edit-Source "src/native_settings.cpp" '    {ShortcutAction::ThumbDecrease,L"thum
     {ShortcutAction::ThumbDecrease,L"thumbDecrease",L"サムネイルを縮小",L"サムネイルの表示サイズを1段階小さくします。",{ VK_OEM_MINUS,false,false,false }},
     {ShortcutAction::ExportPdf,L"exportPdf",L"選択画像をPDFに書き出す",L"選択した画像を一覧順で複数ページのPDFに書き出します。",{ VK_RETURN,true,false,true }},
     {ShortcutAction::SelectNumberedDuplicates,L"selectNumberedDuplicates",L"(数字)付きファイルを選択",L"ファイル名の拡張子直前が(1)などの連番になっている画像だけを選択します。",{ VK_MULTIPLY,true,false,false }}
-}};'
+}};
 '@ 'duplicate-selection shortcut definition'
 Edit-Source "src/native_settings.cpp" 'std::wstring KeyName(UINT key) {
     if (key == VK_OEM_PLUS || key == VK_ADD) return L"+";' @'
