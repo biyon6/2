@@ -54,7 +54,7 @@ if (!$ShortcutRoots -or $ShortcutRoots.Count -eq 0) {
 $ShortcutRoots = @($ShortcutRoots | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Container) } | Select-Object -Unique)
 if ($ShortcutRoots.Count -eq 0) {
     Write-Output "No accessible shortcut folders were found."
-    exit 0
+    return
 }
 
 $shell = New-Object -ComObject WScript.Shell
