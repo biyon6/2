@@ -587,7 +587,7 @@ Edit-Source "REGRESSION-LEDGER-JA.md" '# A. UI・操作の再発記録' @'
 
 # B. ファイル処理・Undo/Redo・非同期処理の失敗記録
 '@ 'regression ledger v2.0.105 record'
-Edit-Source "START-HERE-JA.md" '製品バージョン：**v2.0.86**' '製品バージョン：**v2.0.105**' 'start page version'
+Edit-Source "START-HERE-JA.md" '製品バージョン：**v2.0.103**' '製品バージョン：**v2.0.105**' 'start page version'
 Edit-Source "START-HERE-JA.md" '## v2.0.104の直近変更' @'
 ## v2.0.105の直近変更
 
