@@ -59,8 +59,8 @@ Edit-Source "tests/core_tests.cpp" '    Check(IsSupportedImageExtension(L".JPG")
 '@ 'numbered duplicate predicate regression tests'
 
 # Add an independently configurable Ctrl+* binding. VK_MULTIPLY produces the literal '*' label.
-Edit-Source "src/native_settings.hpp" '    ThumbIncrease, ThumbDecrease, ExportPdf,
-    Count' '    ThumbIncrease, ThumbDecrease, ExportPdf, SelectNumberedDuplicates,
+Edit-Source "src/native_settings.hpp" '    MoveUp, MoveDown, FirstImage, LastImage, ThumbIncrease, ThumbDecrease, ExportPdf,
+    Count' '    MoveUp, MoveDown, FirstImage, LastImage, ThumbIncrease, ThumbDecrease, ExportPdf, SelectNumberedDuplicates,
     Count' 'new duplicate-selection shortcut action'
 Edit-Source "src/native_settings.cpp" '    {ShortcutAction::ThumbDecrease,L"thumbDecrease",L"サムネイルを縮小",L"サムネイルの表示サイズを1段階小さくします。",{ VK_OEM_MINUS,false,false,false }},
     {ShortcutAction::ExportPdf,L"exportPdf",L"選択画像をPDFに書き出す",L"選択した画像を一覧順で複数ページのPDFに書き出します。",{ VK_RETURN,true,false,true }}
