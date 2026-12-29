@@ -76,9 +76,20 @@ std::wstring KeyName(UINT key) {
     if (key == VK_MULTIPLY) return L"*";
     if (key == VK_OEM_PLUS || key == VK_ADD) return L"+";
 '@ 'asterisk shortcut display'
-Edit-Source "tests/native_settings_tests.cpp" '    Check(definitions.size()==20,"20 configurable shortcut definitions");
-    Check(settings.shortcuts.size()==20,"20 default shortcut bindings");' '    Check(definitions.size()==21,"21 configurable shortcut definitions");
-    Check(settings.shortcuts.size()==21,"21 default shortcut bindings");' 'shortcut definition count'
+$settingsTestPath = Join-Path $ProjectRoot "tests/native_settings_tests.cpp"
+$settingsTest = Read-TextLf $settingsTestPath
+$definitionCountMatches = [regex]::Matches($settingsTest, '(?m)definitions\.size\(\)\s*==\s*(19|20)\b')
+$bindingCountMatches = [regex]::Matches($settingsTest, '(?m)settings\.shortcuts\.size\(\)\s*==\s*(19|20)\b')
+if ($definitionCountMatches.Count -ne 1 -or $bindingCountMatches.Count -ne 1) {
+    throw "Expected one configurable-shortcut count and one default-binding count in tests/native_settings_tests.cpp."
+}
+$settingsTest = [regex]::Replace($settingsTest, '(?m)(definitions\.size\(\)\s*==\s*)(19|20)\b', '${1}21')
+$settingsTest = [regex]::Replace($settingsTest, '(?m)(settings\.shortcuts\.size\(\)\s*==\s*)(19|20)\b', '${1}21')
+$settingsTest = $settingsTest.Replace('"19 configurable shortcut definitions"', '"21 configurable shortcut definitions"')
+$settingsTest = $settingsTest.Replace('"20 configurable shortcut definitions"', '"21 configurable shortcut definitions"')
+$settingsTest = $settingsTest.Replace('"19 default shortcut bindings"', '"21 default shortcut bindings"')
+$settingsTest = $settingsTest.Replace('"20 default shortcut bindings"', '"21 default shortcut bindings"')
+Write-TextLf $settingsTestPath $settingsTest
 Edit-Source "tests/native_settings_tests.cpp" '    const auto ctrlZ=settings.shortcuts[static_cast<std::size_t>(ir::ShortcutAction::Undo)];' @'
     const auto duplicateSelect=settings.shortcuts[static_cast<std::size_t>(ir::ShortcutAction::SelectNumberedDuplicates)];
     Check(duplicateSelect.key==VK_MULTIPLY&&duplicateSelect.ctrl&&!duplicateSelect.alt&&!duplicateSelect.shift,
