@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Reconstruct V2.0.104 and apply V2.0.105
+      - name: Reconstruct V2.0.104 and apply patches through V2.0.106
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -66,7 +66,7 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "Patch failed: $name" }
           }
           if (!(Select-String -Path (Join-Path $source "CMakeLists.txt") -SimpleMatch "VERSION 2.0.106" -Quiet)) {
-            throw "Final source version is not 2.0.105."
+            throw "Final source version is not 2.0.106."
           }
           $mainSource = Get-Content (Join-Path $source "src/main.cpp") -Raw
           if ($mainSource.Contains("void ShowSortDropdown(int x, int y) {" + [char]10 + "        HMENU menu = CreatePopupMenu();")) {
@@ -154,7 +154,7 @@ jobs:
           Compress-Archive -Path (Join-Path $portable "*") -DestinationPath (Join-Path $release "ImageRenamer-Native-v2.0.106-Portable.zip")
           Compress-Archive -Path (Join-Path $sourceCopy "*") -DestinationPath (Join-Path $release "ImageRenamer-Native-v2.0.106-Source.zip")
           Copy-Item $exe (Join-Path $release "ImageRenamer-Native-v2.0.106.exe")
-          $buildInfo = @("ImageRenamer Native v2.0.106","Base v2.0.86 plus patches 87-105","Repository biyon6/2","Commit $env:GITHUB_SHA") -join [Environment]::NewLine
+          $buildInfo = @("ImageRenamer Native v2.0.106","Base v2.0.86 plus patches 87-106","Repository biyon6/2","Commit $env:GITHUB_SHA") -join [Environment]::NewLine
           Set-Content (Join-Path $release "BUILD-INFO.txt") -Value $buildInfo
           Get-FileHash -Algorithm SHA256 (Join-Path $release "ImageRenamer-Native-v2.0.106.exe") | Format-List | Out-File (Join-Path $release "SHA256.txt")
           Get-FileHash -Algorithm SHA256 (Join-Path $release "ImageRenamer-Native-v2.0.106-Portable.zip") | Format-List | Out-File (Join-Path $release "SHA256.txt") -Append
