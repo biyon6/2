@@ -1,4 +1,4 @@
-name: ImageRenamer v2.0.106 Windows validation
+name: ImageRenamer v2.0.107 Windows validation
 # Re-run after applying the corrected shortcut-count regression edit.
 
 on:
@@ -9,13 +9,17 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: image-renamer-v2.0.107-windows-validation
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Reconstruct V2.0.104 and apply patches through V2.0.106
+      - name: Reconstruct V2.0.104 and apply patches through V2.0.107
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -26,6 +30,8 @@ jobs:
           Copy-Item -LiteralPath $script -Destination (Join-Path $pkg $script) -Force
           $styleScript = ".github/scripts/apply-v2.0.106-custom-sort-dropdown.ps1"
           Copy-Item -LiteralPath $styleScript -Destination (Join-Path $pkg $styleScript) -Force
+          $versionScript = ".github/scripts/apply-v2.0.107-pink-accent-stable-filename-settings-version.ps1"
+          Copy-Item -LiteralPath $versionScript -Destination (Join-Path $pkg $versionScript) -Force
 
           $source = Join-Path $PWD "source"
           New-Item -ItemType Directory -Force -Path $source | Out-Null
@@ -56,7 +62,8 @@ jobs:
             "apply-v2.0.103-pdf-save-next-to-source.ps1",
             "apply-v2.0.104-selection-anchor-follows-reorder.ps1",
             "apply-v2.0.105-duplicate-selection-and-sort.ps1",
-            "apply-v2.0.106-custom-sort-dropdown.ps1"
+            "apply-v2.0.106-custom-sort-dropdown.ps1",
+            "apply-v2.0.107-pink-accent-stable-filename-settings-version.ps1"
           )
           foreach ($name in $patches) {
             $path = Join-Path $pkg ".github/scripts/$name"
@@ -65,8 +72,8 @@ jobs:
             & $path -ProjectRoot $source
             if ($LASTEXITCODE -ne 0) { throw "Patch failed: $name" }
           }
-          if (!(Select-String -Path (Join-Path $source "CMakeLists.txt") -SimpleMatch "VERSION 2.0.106" -Quiet)) {
-            throw "Final source version is not 2.0.106."
+          if (!(Select-String -Path (Join-Path $source "CMakeLists.txt") -SimpleMatch "VERSION 2.0.107" -Quiet)) {
+            throw "Final source version is not 2.0.107."
           }
           $mainSource = Get-Content (Join-Path $source "src/main.cpp") -Raw
           if ($mainSource.Contains("void ShowSortDropdown(int x, int y) {" + [char]10 + "        HMENU menu = CreatePopupMenu();")) {
@@ -75,6 +82,15 @@ jobs:
           if (!$mainSource.Contains("ShowCustomSortDropdown(hwnd_, screenPoint, checkedIndex)")) {
             throw "Custom dark sort dropdown is missing."
           }
+          if (!(Select-String -Path (Join-Path $source "CMakeLists.txt") -SimpleMatch 'OUTPUT_NAME "ImageRenamer"' -Quiet)) {
+            throw "Executable output name is not the stable ImageRenamer."
+          }
+          $settingsSource = Get-Content (Join-Path $source "src/native_settings.cpp") -Raw
+          if (!$settingsSource.Contains('L"ImageRenamer.v2.0.107 -設定"')) { throw "Settings window version title is missing." }
+          $mainSource = Get-Content (Join-Path $source "src/main.cpp") -Raw
+          if (!$mainSource.Contains("RGB(255, 105, 180)") -or $mainSource.Contains("RGB(105, 218, 135)")) { throw "Pink sort accent check failed." }
+          $installerSource = Get-Content (Join-Path $source "packaging/ImageRenamer-Native.iss") -Raw
+          if (!$installerSource.Contains('#define AppExe "ImageRenamer.exe"')) { throw "Installer EXE target name is not stable." }
           foreach ($doc in @("IMAGE-RENAMER-HANDOFF-JA.md","IMAGE-RENAMER-DEVELOPMENT-LOG-JA.md","IMAGE-RENAMER-REGRESSION-LEDGER-JA.md")) {
             if (!(Test-Path (Join-Path $source $doc))) { throw "ImageRenamer-specific document is missing: $doc" }
           }
@@ -110,7 +126,7 @@ jobs:
       - name: Verify executable startup
         shell: pwsh
         run: |
-          $exe = Join-Path $env:SOURCE_ROOT "build/Release/ImageRenamer-Native-v2.0.106.exe"
+          $exe = Join-Path $env:SOURCE_ROOT "build/Release/ImageRenamer.exe"
           if (!(Test-Path $exe)) { throw "The V2.0.105 executable is missing." }
           if ((Get-Item $exe).Length -lt 20000) { throw "The executable is unexpectedly small." }
           $p = Start-Process -FilePath $exe -WorkingDirectory (Split-Path -Parent $exe) -PassThru
@@ -139,8 +155,8 @@ jobs:
           $portable = Join-Path $release "portable"
           $sourceCopy = Join-Path $release "source"
           New-Item -ItemType Directory -Force -Path $portable | Out-Null
-          $exe = Join-Path $env:SOURCE_ROOT "build/Release/ImageRenamer-Native-v2.0.106.exe"
-          Copy-Item $exe $portable
+          $exe = Join-Path $env:SOURCE_ROOT "build/Release/ImageRenamer.exe"
+          Copy-Item $exe (Join-Path $portable "ImageRenamer.exe")
           Copy-Item (Join-Path $env:SOURCE_ROOT "assets") (Join-Path $portable "assets") -Recurse -Force
           Copy-Item (Join-Path $env:SOURCE_ROOT "README.md") $portable
           Copy-Item (Join-Path $env:SOURCE_ROOT "IMAGE-RENAMER-HANDOFF-JA.md") $portable
@@ -151,17 +167,19 @@ jobs:
             Remove-Item -LiteralPath $obsoleteInstallerBackup -Recurse -Force
           }
 
-          Compress-Archive -Path (Join-Path $portable "*") -DestinationPath (Join-Path $release "ImageRenamer-Native-v2.0.106-Portable.zip")
-          Compress-Archive -Path (Join-Path $sourceCopy "*") -DestinationPath (Join-Path $release "ImageRenamer-Native-v2.0.106-Source.zip")
+          Compress-Archive -Path (Join-Path $portable "*") -DestinationPath (Join-Path $release "ImageRenamer.zip") -Force
+          Compress-Archive -Path (Join-Path $sourceCopy "*") -DestinationPath (Join-Path $release "ImageRenamer-Source.zip") -Force
           Copy-Item $exe (Join-Path $release "ImageRenamer-Native-v2.0.106.exe")
-          $buildInfo = @("ImageRenamer Native v2.0.106","Base v2.0.86 plus patches 87-106","Repository biyon6/2","Commit $env:GITHUB_SHA") -join [Environment]::NewLine
+          $buildInfo = @("ImageRenamer v2.0.107","Base v2.0.86 plus patches 87-107","Repository biyon6/2","Commit $env:GITHUB_SHA") -join [Environment]::NewLine
           Set-Content (Join-Path $release "BUILD-INFO.txt") -Value $buildInfo
           Get-FileHash -Algorithm SHA256 (Join-Path $release "ImageRenamer-Native-v2.0.106.exe") | Format-List | Out-File (Join-Path $release "SHA256.txt")
           Get-FileHash -Algorithm SHA256 (Join-Path $release "ImageRenamer-Native-v2.0.106-Portable.zip") | Format-List | Out-File (Join-Path $release "SHA256.txt") -Append
           Get-FileHash -Algorithm SHA256 (Join-Path $release "ImageRenamer-Native-v2.0.106-Source.zip") | Format-List | Out-File (Join-Path $release "SHA256.txt") -Append
           Copy-Item ctest-results.txt $release
           Expand-Archive (Join-Path $release "ImageRenamer-Native-v2.0.106-Portable.zip") (Join-Path $release "verify") -Force
-          if (!(Test-Path (Join-Path $release "verify/ImageRenamer-Native-v2.0.106.exe"))) { throw "Portable ZIP verification failed." }
+          if (!(Test-Path (Join-Path $release "verify/ImageRenamer.exe"))) { throw "Portable ZIP verification failed." }
+          $zipFiles = Get-ChildItem -LiteralPath (Join-Path $release "verify") -File -Recurse
+          if ($zipFiles.Name -contains "ImageRenamer-Native-v2.0.107.exe") { throw "Versioned EXE name must not be included in the portable ZIP." }
 
       - name: Save ImageRenamer-only handoff documents and updated source kit
         shell: pwsh
@@ -180,7 +198,7 @@ jobs:
             Copy-Item -LiteralPath $sourceDocument -Destination (Join-Path $PWD $name) -Force
           }
 
-          $updatedArchive = Join-Path $PWD "image-renamer-main-main.v2.0.106.zip"
+          $updatedArchive = Join-Path $PWD "image-renamer-main-main.v2.0.107.zip"
           $packageParent = Join-Path $PWD "bundle"
           $packageRoot = Join-Path $packageParent "image-renamer-main-main"
           if (!(Test-Path -LiteralPath $packageRoot -PathType Container)) {
@@ -198,6 +216,9 @@ jobs:
           if (!(Select-String -Path (Join-Path $PWD "source-kit-list.txt") -SimpleMatch ".github/scripts/apply-v2.0.106-custom-sort-dropdown.ps1" -Quiet)) {
             throw "The updated source kit does not contain the V2.0.106 patch script."
           }
+          if (!(Select-String -Path (Join-Path $PWD "source-kit-list.txt") -SimpleMatch ".github/scripts/apply-v2.0.107-pink-accent-stable-filename-settings-version.ps1" -Quiet)) {
+            throw "The updated source kit does not contain the V2.0.107 patch script."
+          }
           Copy-Item -LiteralPath $updatedArchive -Destination (Join-Path $PWD "image-renamer-main-main.zip") -Force
           Remove-Item -LiteralPath $updatedArchive -Force
           Remove-Item -LiteralPath (Join-Path $PWD "source-kit-list.txt") -Force
@@ -205,18 +226,18 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add image-renamer-main-main.zip $documents
-          git commit -m "Save ImageRenamer v2.0.106 source and app-specific handoff [skip ci]"
+          git commit -m "Save ImageRenamer v2.0.107 source and app-specific handoff [skip ci]"
           if ($LASTEXITCODE -ne 0) { throw "Could not commit ImageRenamer source and handoff documents." }
           git push origin "HEAD:$env:GITHUB_REF_NAME"
           if ($LASTEXITCODE -ne 0) { throw "Could not push ImageRenamer source and handoff documents to the work branch." }
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ImageRenamer-v2.0.106-Release
+          name: ImageRenamer-v2.0.107-Release
           path: |
-            release/ImageRenamer-Native-v2.0.106.exe
-            release/ImageRenamer-Native-v2.0.106-Portable.zip
-            release/ImageRenamer-Native-v2.0.106-Source.zip
+            release/ImageRenamer.exe
+            release/ImageRenamer.zip
+            release/ImageRenamer-Source.zip
             release/BUILD-INFO.txt
             release/SHA256.txt
             release/ctest-results.txt
