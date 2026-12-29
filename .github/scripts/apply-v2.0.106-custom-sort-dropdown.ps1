@@ -164,6 +164,7 @@ $newMenu = @'
 '@
 Edit-Source "src/main.cpp" $oldMenu $newMenu 'replace native sort menu'
 Edit-Source "IMAGE-RENAMER-HANDOFF-JA.md" '製品バージョン：**v2.0.105**' '製品バージョン：**v2.0.106**' 'handoff product version'
+Edit-Source "IMAGE-RENAMER-HANDOFF-JA.md" '最新の修正：v2.0.105で(数字)付きファイル選択ショートカットと、名前／追加／更新日時の3基準ソートを追加。v2.0.104のドラッグ並び替え後アンカー修正も維持。v2.0.103のPDF保存先・既定ファイル名修正も維持。' '最新の修正：v2.0.106でソートメニューを独自の半透明ダーク表示へ変更。v2.0.105の重複候補選択ショートカットと3基準ソート、v2.0.104の選択アンカー修正を維持。' 'handoff latest status'
 Edit-Source "IMAGE-RENAMER-HANDOFF-JA.md" '# Image Renamer Native — 完全開発引継ぎ' @'
 # Image Renamer Native — 完全開発引継ぎ
 
