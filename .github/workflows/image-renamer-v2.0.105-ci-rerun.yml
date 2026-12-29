@@ -1,0 +1,289 @@
+name: ImageRenamer v2.0.108 Windows validation
+# Re-run after applying the corrected shortcut-count regression edit.
+
+on:
+  push:
+    branches:
+      - work/image-renamer-selection-sort
+
+permissions:
+  contents: write
+
+concurrency:
+  group: image-renamer-v2.0.108-windows-validation
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Reconstruct V2.0.104 and apply patches through V2.0.108
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $bundle = Join-Path $PWD "bundle"
+          Expand-Archive -LiteralPath (Join-Path $PWD "image-renamer-main-main.zip") -DestinationPath $bundle -Force
+          $pkg = Join-Path $bundle "image-renamer-main-main"
+          $script = ".github/scripts/apply-v2.0.105-duplicate-selection-and-sort.ps1"
+          Copy-Item -LiteralPath $script -Destination (Join-Path $pkg $script) -Force
+          $styleScript = ".github/scripts/apply-v2.0.106-custom-sort-dropdown.ps1"
+          Copy-Item -LiteralPath $styleScript -Destination (Join-Path $pkg $styleScript) -Force
+          $versionScript = ".github/scripts/apply-v2.0.107-pink-accent-stable-filename-settings-version.ps1"
+          Copy-Item -LiteralPath $versionScript -Destination (Join-Path $pkg $versionScript) -Force
+          $iconScript = ".github/scripts/apply-v2.0.108-icon-and-shortcut-compatibility.ps1"
+          Copy-Item -LiteralPath $iconScript -Destination (Join-Path $pkg $iconScript) -Force
+
+          $source = Join-Path $PWD "source"
+          New-Item -ItemType Directory -Force -Path $source | Out-Null
+          Expand-Archive -LiteralPath (Join-Path $pkg "ImageRenamer-Native-v2.0.86-Source-Complete.zip") -DestinationPath $source -Force
+
+          $patch = Join-Path $pkg "patches/v2.0.87-ime-shortcut.patch"
+          git apply --check --directory=source --ignore-space-change --ignore-whitespace --whitespace=nowarn --unidiff-zero $patch
+          if ($LASTEXITCODE -ne 0) { throw "V2.0.87 patch check failed." }
+          git apply --directory=source --ignore-space-change --ignore-whitespace --whitespace=nowarn --unidiff-zero $patch
+          if ($LASTEXITCODE -ne 0) { throw "V2.0.87 patch failed." }
+
+          $patches = @(
+            "apply-v2.0.88-unsaved-discard-warning.ps1",
+            "apply-v2.0.89-ui-polish.ps1",
+            "apply-v2.0.90-dialog-zorder-translucency-settings-flash.ps1",
+            "apply-v2.0.91-restore-settings-style-and-dialog-opacity.ps1",
+            "apply-v2.0.92-settings-first-paint-guard.ps1",
+            "apply-v2.0.93-unsaved-comparison-mark-warning.ps1",
+            "apply-v2.0.94-notice-overlay-click-guard.ps1",
+            "apply-v2.0.95-rename-acknowledges-comparison-marks.ps1",
+            "apply-v2.0.96-session-state-restore.ps1",
+            "apply-v2.0.97-shutdown-autosave.ps1",
+            "apply-v2.0.98-parallel-flip.ps1",
+            "apply-v2.0.99-change-only-session-save.ps1",
+            "apply-v2.0.100-event-driven-session-save.ps1",
+            "apply-v2.0.101-disable-grid-double-click-explorer.ps1",
+            "apply-v2.0.102-pdf-export.ps1",
+            "apply-v2.0.103-pdf-save-next-to-source.ps1",
+            "apply-v2.0.104-selection-anchor-follows-reorder.ps1",
+            "apply-v2.0.105-duplicate-selection-and-sort.ps1",
+            "apply-v2.0.106-custom-sort-dropdown.ps1",
+            "apply-v2.0.107-pink-accent-stable-filename-settings-version.ps1",
+            "apply-v2.0.108-icon-and-shortcut-compatibility.ps1"
+          )
+          foreach ($name in $patches) {
+            $path = Join-Path $pkg ".github/scripts/$name"
+            if (!(Test-Path -LiteralPath $path)) { throw "Missing patch script: $name" }
+            Write-Host "Applying $name"
+            & $path -ProjectRoot $source
+            if ($LASTEXITCODE -ne 0) { throw "Patch failed: $name" }
+          }
+          if (!(Select-String -Path (Join-Path $source "CMakeLists.txt") -SimpleMatch "VERSION 2.0.108" -Quiet)) {
+            throw "Final source version is not 2.0.108."
+          }
+          $mainSource = Get-Content (Join-Path $source "src/main.cpp") -Raw
+          if ($mainSource.Contains("void ShowSortDropdown(int x, int y) {" + [char]10 + "        HMENU menu = CreatePopupMenu();")) {
+            throw "Native Windows sort menu was not removed."
+          }
+          if (!$mainSource.Contains("ShowCustomSortDropdown(hwnd_, screenPoint, checkedIndex)")) {
+            throw "Custom dark sort dropdown is missing."
+          }
+          if (!(Select-String -Path (Join-Path $source "CMakeLists.txt") -SimpleMatch 'OUTPUT_NAME "ImageRenamer"' -Quiet)) {
+            throw "Executable output name is not the stable ImageRenamer."
+          }
+          $settingsSource = Get-Content (Join-Path $source "src/native_settings.cpp") -Raw
+          if (!$settingsSource.Contains('L"ImageRenamer.v2.0.108 -設定"')) { throw "Settings window version title is missing." }
+          $mainSource = Get-Content (Join-Path $source "src/main.cpp") -Raw
+          if (!$mainSource.Contains("RGB(255, 105, 180)") -or $mainSource.Contains("RGB(105, 218, 135)")) { throw "Pink sort accent check failed." }
+          $installerSource = Get-Content (Join-Path $source "packaging/ImageRenamer-Native.iss") -Raw
+          if (!$installerSource.Contains('#define AppExe "ImageRenamer.exe"')) { throw "Installer EXE target name is not stable." }
+          foreach ($doc in @("IMAGE-RENAMER-HANDOFF-JA.md","IMAGE-RENAMER-DEVELOPMENT-LOG-JA.md","IMAGE-RENAMER-REGRESSION-LEDGER-JA.md")) {
+            if (!(Test-Path (Join-Path $source $doc))) { throw "ImageRenamer-specific document is missing: $doc" }
+          }
+          if (!(Test-Path (Join-Path $source "assets/app.ico"))) { throw "Original app icon resource file is missing." }
+          $appResource = Get-Content (Join-Path $source "src/app.rc") -Raw
+          if (!$appResource.Contains('IDI_APP ICON "../assets/app.ico"')) { throw "PE app icon resource declaration is missing." }
+          $settingsSource = Get-Content (Join-Path $source "src/native_settings.cpp") -Raw
+          if (!$settingsSource.Contains("wc.hIcon=LoadIconW(wc.hInstance,MAKEINTRESOURCEW(1));")) { throw "Settings window icon restoration is missing." }
+          $shortcutRepair = Join-Path $source "tools/Repair-ImageRenamerShortcuts.ps1"
+          if (!(Test-Path -LiteralPath $shortcutRepair)) { throw "Shortcut repair helper was not generated." }
+          "SOURCE_ROOT=$source" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Verify icon resource and legacy shortcut repair
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $testRoot = Join-Path $env:RUNNER_TEMP "ImageRenamerShortcutMigrationTest"
+          if (Test-Path -LiteralPath $testRoot) { Remove-Item -LiteralPath $testRoot -Recurse -Force }
+          New-Item -ItemType Directory -Force -Path $testRoot | Out-Null
+          $stableExe = Join-Path $testRoot "ImageRenamer.exe"
+          $legacyExe = Join-Path $testRoot "ImageRenamer-Native-v2.0.107.exe"
+          Set-Content -LiteralPath $stableExe -Value "test executable"
+          Set-Content -LiteralPath $legacyExe -Value "legacy executable"
+          $shell = New-Object -ComObject WScript.Shell
+          $shortcutPath = Join-Path $testRoot "ImageRenamer.lnk"
+          $shortcut = $shell.CreateShortcut($shortcutPath)
+          $shortcut.TargetPath = $legacyExe
+          $shortcut.WorkingDirectory = $testRoot
+          $shortcut.IconLocation = "$legacyExe,0"
+          $shortcut.Save()
+          & (Join-Path $env:SOURCE_ROOT "tools/Repair-ImageRenamerShortcuts.ps1") -ShortcutRoots @($testRoot)
+          $check = $shell.CreateShortcut($shortcutPath)
+          if ($check.TargetPath -ne $stableExe) { throw "Shortcut target was not migrated to ImageRenamer.exe." }
+          if (!$check.IconLocation.StartsWith($stableExe, [System.StringComparison]::OrdinalIgnoreCase)) { throw "Shortcut icon did not migrate to the stable executable." }
+          Write-Host "App icon resource and shortcut migration test passed."
+
+      - name: Install codecs
+        shell: pwsh
+        run: |
+          $vcpkg = Get-Command vcpkg -ErrorAction Stop
+          $root = Split-Path -Parent $vcpkg.Source
+          "VCPKG_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Append
+          & $vcpkg.Source install "libjpeg-turbo[turbojpeg]:x64-windows-static" zlib:x64-windows-static libwebp:x64-windows-static
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg codec installation failed." }
+
+      - name: Configure x64 Release
+        shell: pwsh
+        run: |
+          cmake -S "$env:SOURCE_ROOT" -B "$env:SOURCE_ROOT/build" -A x64 "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows-static
+          if ($LASTEXITCODE -ne 0) { throw "CMake configure failed." }
+
+      - name: Build
+        shell: pwsh
+        run: |
+          cmake --build "$env:SOURCE_ROOT/build" --config Release --parallel
+          if ($LASTEXITCODE -ne 0) { throw "Release build failed." }
+
+      - name: Run all regression tests
+        shell: pwsh
+        run: |
+          ctest --test-dir "$env:SOURCE_ROOT/build" -C Release --output-on-failure 2>&1 | Tee-Object -FilePath ctest-results.txt
+          if ($LASTEXITCODE -ne 0) { throw "CTest failed." }
+
+      - name: Verify executable startup
+        shell: pwsh
+        run: |
+          $exe = Join-Path $env:SOURCE_ROOT "build/Release/ImageRenamer.exe"
+          if (!(Test-Path $exe)) { throw "The V2.0.105 executable is missing." }
+          if ((Get-Item $exe).Length -lt 20000) { throw "The executable is unexpectedly small." }
+          $p = Start-Process -FilePath $exe -WorkingDirectory (Split-Path -Parent $exe) -PassThru
+          try {
+            $ready = $false
+            for ($i=0; $i -lt 30; $i++) {
+              Start-Sleep -Milliseconds 300
+              $p.Refresh()
+              if ($p.HasExited) { throw "The application exited during startup." }
+              if ($p.MainWindowHandle -ne 0) { $ready=$true; break }
+            }
+            if (!$ready) { throw "The main window did not appear in the startup smoke test." }
+            Write-Host "Startup smoke test passed."
+          } finally {
+            $p.Refresh()
+            if (!$p.HasExited) {
+              [void]$p.CloseMainWindow()
+              if (!$p.WaitForExit(5000)) { Stop-Process -Id $p.Id -Force }
+            }
+          }
+
+      - name: Package EXE, portable ZIP and complete source ZIP
+        shell: pwsh
+        run: |
+          $release = Join-Path $PWD "release"
+          $portable = Join-Path $release "portable"
+          $sourceCopy = Join-Path $release "source"
+          New-Item -ItemType Directory -Force -Path $portable | Out-Null
+          $exe = Join-Path $env:SOURCE_ROOT "build/Release/ImageRenamer.exe"
+          Copy-Item $exe (Join-Path $portable "ImageRenamer.exe")
+          Copy-Item (Join-Path $env:SOURCE_ROOT "assets") (Join-Path $portable "assets") -Recurse -Force
+          Copy-Item (Join-Path $env:SOURCE_ROOT "README.md") $portable
+          Copy-Item (Join-Path $env:SOURCE_ROOT "IMAGE-RENAMER-HANDOFF-JA.md") $portable
+          Copy-Item (Join-Path $env:SOURCE_ROOT "tools/Repair-ImageRenamerShortcuts.ps1") (Join-Path $portable "Repair-ImageRenamerShortcuts.ps1")
+          Copy-Item (Join-Path $env:SOURCE_ROOT "tools/Repair-ImageRenamerShortcuts.ps1") (Join-Path $release "Repair-ImageRenamerShortcuts.ps1")
+          Copy-Item $env:SOURCE_ROOT $sourceCopy -Recurse -Force
+          if (Test-Path (Join-Path $sourceCopy "build")) { Remove-Item (Join-Path $sourceCopy "build") -Recurse -Force }
+          $obsoleteInstallerBackup = Join-Path $sourceCopy "packaging/ImageRenamer-Native.iss b"
+          if (Test-Path -LiteralPath $obsoleteInstallerBackup) {
+            Remove-Item -LiteralPath $obsoleteInstallerBackup -Recurse -Force
+          }
+
+          Compress-Archive -Path (Join-Path $portable "*") -DestinationPath (Join-Path $release "ImageRenamer.zip") -Force
+          Compress-Archive -Path (Join-Path $sourceCopy "*") -DestinationPath (Join-Path $release "ImageRenamer-Source.zip") -Force
+          Copy-Item $exe (Join-Path $release "ImageRenamer.exe")
+          $buildInfo = @("ImageRenamer v2.0.108","Base v2.0.86 plus patches 87-108","Repository biyon6/2","Commit $env:GITHUB_SHA") -join [Environment]::NewLine
+          Set-Content (Join-Path $release "BUILD-INFO.txt") -Value $buildInfo
+          Get-FileHash -Algorithm SHA256 (Join-Path $release "ImageRenamer.exe") | Format-List | Out-File (Join-Path $release "SHA256.txt")
+          Get-FileHash -Algorithm SHA256 (Join-Path $release "ImageRenamer.zip") | Format-List | Out-File (Join-Path $release "SHA256.txt") -Append
+          Get-FileHash -Algorithm SHA256 (Join-Path $release "ImageRenamer-Source.zip") | Format-List | Out-File (Join-Path $release "SHA256.txt") -Append
+          Copy-Item ctest-results.txt $release
+          Expand-Archive (Join-Path $release "ImageRenamer.zip") (Join-Path $release "verify") -Force
+          if (!(Test-Path (Join-Path $release "verify/ImageRenamer.exe"))) { throw "Portable ZIP verification failed." }
+          if (!(Test-Path (Join-Path $release "verify/Repair-ImageRenamerShortcuts.ps1"))) { throw "Portable ZIP lacks shortcut repair helper." }
+          $zipFiles = Get-ChildItem -LiteralPath (Join-Path $release "verify") -File -Recurse
+          if ($zipFiles.Name | Where-Object { $_ -like "ImageRenamer-Native-v*.exe" }) {
+            throw "Versioned EXE name must not be included in the portable ZIP."
+          }
+
+
+      - name: Save ImageRenamer-only handoff documents and updated source kit
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $documents = @(
+            "IMAGE-RENAMER-HANDOFF-JA.md",
+            "IMAGE-RENAMER-DEVELOPMENT-LOG-JA.md",
+            "IMAGE-RENAMER-REGRESSION-LEDGER-JA.md"
+          )
+          foreach ($name in $documents) {
+            $sourceDocument = Join-Path $env:SOURCE_ROOT $name
+            if (!(Test-Path -LiteralPath $sourceDocument -PathType Leaf)) {
+              throw "ImageRenamer handoff document missing: $name"
+            }
+            Copy-Item -LiteralPath $sourceDocument -Destination (Join-Path $PWD $name) -Force
+          }
+
+          $updatedArchive = Join-Path $PWD "image-renamer-main-main.v2.0.108.zip"
+          $packageParent = Join-Path $PWD "bundle"
+          $packageRoot = Join-Path $packageParent "image-renamer-main-main"
+          if (!(Test-Path -LiteralPath $packageRoot -PathType Container)) {
+            throw "The reconstructed ImageRenamer source kit folder is missing."
+          }
+          tar.exe -a -c -f $updatedArchive -C $packageParent "image-renamer-main-main"
+          if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $updatedArchive -PathType Leaf)) {
+            throw "Could not rebuild the repository source kit ZIP."
+          }
+          tar.exe -tf $updatedArchive | Out-File -FilePath (Join-Path $PWD "source-kit-list.txt") -Encoding utf8
+          if ($LASTEXITCODE -ne 0) { throw "Could not inspect the updated source kit ZIP." }
+          if (!(Select-String -Path (Join-Path $PWD "source-kit-list.txt") -SimpleMatch ".github/scripts/apply-v2.0.105-duplicate-selection-and-sort.ps1" -Quiet)) {
+            throw "The updated source kit does not contain the V2.0.105 patch script."
+          }
+          if (!(Select-String -Path (Join-Path $PWD "source-kit-list.txt") -SimpleMatch ".github/scripts/apply-v2.0.106-custom-sort-dropdown.ps1" -Quiet)) {
+            throw "The updated source kit does not contain the V2.0.106 patch script."
+          }
+          if (!(Select-String -Path (Join-Path $PWD "source-kit-list.txt") -SimpleMatch ".github/scripts/apply-v2.0.107-pink-accent-stable-filename-settings-version.ps1" -Quiet)) {
+            throw "The updated source kit does not contain the V2.0.107 patch script."
+          }
+          if (!(Select-String -Path (Join-Path $PWD "source-kit-list.txt") -SimpleMatch ".github/scripts/apply-v2.0.108-icon-and-shortcut-compatibility.ps1" -Quiet)) {
+            throw "The updated source kit does not contain the V2.0.108 patch script."
+          }
+          Copy-Item -LiteralPath $updatedArchive -Destination (Join-Path $PWD "image-renamer-main-main.zip") -Force
+          Remove-Item -LiteralPath $updatedArchive -Force
+          Remove-Item -LiteralPath (Join-Path $PWD "source-kit-list.txt") -Force
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add image-renamer-main-main.zip $documents
+          git commit -m "Save ImageRenamer v2.0.108 source and app-specific handoff [skip ci]"
+          if ($LASTEXITCODE -ne 0) { throw "Could not commit ImageRenamer source and handoff documents." }
+          git push origin "HEAD:$env:GITHUB_REF_NAME"
+          if ($LASTEXITCODE -ne 0) { throw "Could not push ImageRenamer source and handoff documents to the work branch." }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ImageRenamer-v2.0.108-Release
+          path: |
+            release/ImageRenamer.exe
+            release/ImageRenamer.zip
+            release/ImageRenamer-Source.zip
+            release/Repair-ImageRenamerShortcuts.ps1
+            release/BUILD-INFO.txt
+            release/SHA256.txt
+            release/ctest-results.txt
+          if-no-files-found: error
+          retention-days: 90
