@@ -28,7 +28,11 @@ Edit-Source "packaging/ImageRenamer-Native.iss" '#define AppExe "ImageRenamer-Na
 Edit-Source "packaging/ImageRenamer-Native.iss" 'OutputBaseFilename=ImageRenamer-Native-v{#AppVersion}-Setup' 'OutputBaseFilename=ImageRenamer-Setup' 'stable installer filename'
 
 # Human-readable release notes in the source kit.
-Edit-Source "README.md" '# Image Renamer Native v2.0.105 — Foundation Preview' @'
+$readmePath = Join-Path $ProjectRoot "README.md"
+$readme = Read-TextLf $readmePath
+# Remove the old top heading regardless of the exact historical version label.
+$readme = [regex]::Replace($readme, '\A[^\n]*\n(?:\n)?', '', 1)
+$releaseNotes = @'
 # ImageRenamer — Windows Native
 
 ## v2.0.107 — EXE名を固定し、設定タイトルにバージョンを表示
@@ -39,8 +43,9 @@ Edit-Source "README.md" '# Image Renamer Native v2.0.105 — Foundation Preview'
 ## v2.0.106 — ソートメニューの独自ダーク描画
 - Windows標準メニューをアプリ独自描画へ置換。半透明の黒背景、白文字、暗いホバー行、選択アクセントを使用。
 - ソート基準、昇順／降順、ソート状態の保存は変更しない。
+'@
+Write-TextLf $readmePath ($releaseNotes.TrimEnd() + [char]10 + [char]10 + $readme.TrimStart())
 
-'@ 'README current product and release notes'
 Edit-Source "IMAGE-RENAMER-HANDOFF-JA.md" '製品バージョン：**v2.0.106**' '製品バージョン：**v2.0.107**' 'handoff product version'
 Edit-Source "IMAGE-RENAMER-HANDOFF-JA.md" '# Image Renamer Native — 完全開発引継ぎ' @'
 # Image Renamer Native — 完全開発引継ぎ
