@@ -1,0 +1,45 @@
+name: Inspect ImageRenamer source archive
+
+on:
+  push:
+    branches:
+      - work/image-renamer-selection-sort
+    paths:
+      - .github/workflows/inspect-source.yml
+      - image-renamer-main-main.zip
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract and package source for inspection
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $archive = Join-Path $PWD 'image-renamer-main-main.zip'
+          if (-not (Test-Path $archive)) { throw "Source archive missing: $archive" }
+          $expanded = Join-Path $env:RUNNER_TEMP 'ImageRenamerSource'
+          Expand-Archive -LiteralPath $archive -DestinationPath $expanded -Force
+          $files = Get-ChildItem -LiteralPath $expanded -Recurse -File
+          Write-Host ("ARCHIVE_FILE_COUNT=" + $files.Count)
+          $files | ForEach-Object {
+            $rel = $_.FullName.Substring($expanded.Length + 1)
+            Write-Host ("FILE|" + $rel + "|" + $_.Length)
+          }
+          $report = Join-Path $env:RUNNER_TEMP 'source-inventory.txt'
+          $files | ForEach-Object {
+            $rel = $_.FullName.Substring($expanded.Length + 1)
+            "$($rel)|$($_.Length)"
+          } | Set-Content -LiteralPath $report -Encoding UTF8
+          $sourceZip = Join-Path $env:RUNNER_TEMP 'ImageRenamer-source-inspection.zip'
+          Compress-Archive -Path (Join-Path $expanded '*') -DestinationPath $sourceZip -Force
+          Write-Host ("SOURCE_ZIP=" + $sourceZip)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: imagerenamer-source-inspection
+          path: ${{ runner.temp }}/ImageRenamer-source-inspection.zip
+          if-no-files-found: error
