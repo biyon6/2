@@ -1,0 +1,162 @@
+name: ImageRenamer v2.0.105 Windows validation
+
+on:
+  push:
+    branches:
+      - work/image-renamer-selection-sort
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Reconstruct V2.0.104 and apply V2.0.105
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $bundle = Join-Path $PWD "bundle"
+          Expand-Archive -LiteralPath (Join-Path $PWD "image-renamer-main-main.zip") -DestinationPath $bundle -Force
+          $pkg = Join-Path $bundle "image-renamer-main-main"
+          $script = ".github/scripts/apply-v2.0.105-duplicate-selection-and-sort.ps1"
+          Copy-Item -LiteralPath $script -Destination (Join-Path $pkg $script) -Force
+
+          $source = Join-Path $PWD "source"
+          New-Item -ItemType Directory -Force -Path $source | Out-Null
+          Expand-Archive -LiteralPath (Join-Path $pkg "ImageRenamer-Native-v2.0.86-Source-Complete.zip") -DestinationPath $source -Force
+
+          $patch = Join-Path $pkg "patches/v2.0.87-ime-shortcut.patch"
+          git apply --check --directory=source --ignore-space-change --ignore-whitespace --whitespace=nowarn --unidiff-zero $patch
+          if ($LASTEXITCODE -ne 0) { throw "V2.0.87 patch check failed." }
+          git apply --directory=source --ignore-space-change --ignore-whitespace --whitespace=nowarn --unidiff-zero $patch
+          if ($LASTEXITCODE -ne 0) { throw "V2.0.87 patch failed." }
+
+          $patches = @(
+            "apply-v2.0.88-unsaved-discard-warning.ps1",
+            "apply-v2.0.89-ui-polish.ps1",
+            "apply-v2.0.90-dialog-zorder-translucency-settings-flash.ps1",
+            "apply-v2.0.91-restore-settings-style-and-dialog-opacity.ps1",
+            "apply-v2.0.92-settings-first-paint-guard.ps1",
+            "apply-v2.0.93-unsaved-comparison-mark-warning.ps1",
+            "apply-v2.0.94-notice-overlay-click-guard.ps1",
+            "apply-v2.0.95-rename-acknowledges-comparison-marks.ps1",
+            "apply-v2.0.96-session-state-restore.ps1",
+            "apply-v2.0.97-shutdown-autosave.ps1",
+            "apply-v2.0.98-parallel-flip.ps1",
+            "apply-v2.0.99-change-only-session-save.ps1",
+            "apply-v2.0.100-event-driven-session-save.ps1",
+            "apply-v2.0.101-disable-grid-double-click-explorer.ps1",
+            "apply-v2.0.102-pdf-export.ps1",
+            "apply-v2.0.103-pdf-save-next-to-source.ps1",
+            "apply-v2.0.104-selection-anchor-follows-reorder.ps1",
+            "apply-v2.0.105-duplicate-selection-and-sort.ps1"
+          )
+          foreach ($name in $patches) {
+            $path = Join-Path $pkg ".github/scripts/$name"
+            if (!(Test-Path -LiteralPath $path)) { throw "Missing patch script: $name" }
+            Write-Host "Applying $name"
+            & $path -ProjectRoot $source
+            if ($LASTEXITCODE -ne 0) { throw "Patch failed: $name" }
+          }
+          if (!(Select-String -Path (Join-Path $source "CMakeLists.txt") -SimpleMatch "VERSION 2.0.105" -Quiet)) {
+            throw "Final source version is not 2.0.105."
+          }
+          foreach ($doc in @("IMAGE-RENAMER-HANDOFF-JA.md","IMAGE-RENAMER-DEVELOPMENT-LOG-JA.md","IMAGE-RENAMER-REGRESSION-LEDGER-JA.md")) {
+            if (!(Test-Path (Join-Path $source $doc))) { throw "ImageRenamer-specific document is missing: $doc" }
+          }
+          "SOURCE_ROOT=$source" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Install codecs
+        shell: pwsh
+        run: |
+          $vcpkg = Get-Command vcpkg -ErrorAction Stop
+          $root = Split-Path -Parent $vcpkg.Source
+          "VCPKG_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Append
+          & $vcpkg.Source install libjpeg-turbo:x64-windows-static zlib:x64-windows-static libwebp:x64-windows-static
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg codec installation failed." }
+
+      - name: Configure x64 Release
+        shell: pwsh
+        run: |
+          cmake -S "$env:SOURCE_ROOT" -B "$env:SOURCE_ROOT/build" -A x64 "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows-static
+          if ($LASTEXITCODE -ne 0) { throw "CMake configure failed." }
+
+      - name: Build
+        shell: pwsh
+        run: |
+          cmake --build "$env:SOURCE_ROOT/build" --config Release --parallel
+          if ($LASTEXITCODE -ne 0) { throw "Release build failed." }
+
+      - name: Run all regression tests
+        shell: pwsh
+        run: |
+          ctest --test-dir "$env:SOURCE_ROOT/build" -C Release --output-on-failure 2>&1 | Tee-Object -FilePath ctest-results.txt
+          if ($LASTEXITCODE -ne 0) { throw "CTest failed." }
+
+      - name: Verify executable startup
+        shell: pwsh
+        run: |
+          $exe = Join-Path $env:SOURCE_ROOT "build/Release/ImageRenamer-Native-v2.0.105.exe"
+          if (!(Test-Path $exe)) { throw "The V2.0.105 executable is missing." }
+          if ((Get-Item $exe).Length -lt 20000) { throw "The executable is unexpectedly small." }
+          $p = Start-Process -FilePath $exe -WorkingDirectory (Split-Path -Parent $exe) -PassThru
+          try {
+            $ready = $false
+            for ($i=0; $i -lt 30; $i++) {
+              Start-Sleep -Milliseconds 300
+              $p.Refresh()
+              if ($p.HasExited) { throw "The application exited during startup." }
+              if ($p.MainWindowHandle -ne 0) { $ready=$true; break }
+            }
+            if (!$ready) { throw "The main window did not appear in the startup smoke test." }
+            Write-Host "Startup smoke test passed."
+          } finally {
+            $p.Refresh()
+            if (!$p.HasExited) {
+              [void]$p.CloseMainWindow()
+              if (!$p.WaitForExit(5000)) { Stop-Process -Id $p.Id -Force }
+            }
+          }
+
+      - name: Package EXE, portable ZIP and complete source ZIP
+        shell: pwsh
+        run: |
+          $release = Join-Path $PWD "release"
+          $portable = Join-Path $release "portable"
+          $sourceCopy = Join-Path $release "source"
+          New-Item -ItemType Directory -Force -Path $portable | Out-Null
+          $exe = Join-Path $env:SOURCE_ROOT "build/Release/ImageRenamer-Native-v2.0.105.exe"
+          Copy-Item $exe $portable
+          Copy-Item (Join-Path $env:SOURCE_ROOT "assets") (Join-Path $portable "assets") -Recurse -Force
+          Copy-Item (Join-Path $env:SOURCE_ROOT "README.md") $portable
+          Copy-Item (Join-Path $env:SOURCE_ROOT "IMAGE-RENAMER-HANDOFF-JA.md") $portable
+          Copy-Item $env:SOURCE_ROOT $sourceCopy -Recurse -Force
+          if (Test-Path (Join-Path $sourceCopy "build")) { Remove-Item (Join-Path $sourceCopy "build") -Recurse -Force }
+
+          Compress-Archive -Path (Join-Path $portable "*") -DestinationPath (Join-Path $release "ImageRenamer-Native-v2.0.105-Portable.zip")
+          Compress-Archive -Path (Join-Path $sourceCopy "*") -DestinationPath (Join-Path $release "ImageRenamer-Native-v2.0.105-Source.zip")
+          Copy-Item $exe (Join-Path $release "ImageRenamer-Native-v2.0.105.exe")
+          $buildInfo = @("ImageRenamer Native v2.0.105","Base v2.0.86 plus patches 87-105","Repository biyon6/2","Commit $env:GITHUB_SHA") -join [Environment]::NewLine
+          Set-Content (Join-Path $release "BUILD-INFO.txt") -Value $buildInfo
+          Get-FileHash -Algorithm SHA256 (Join-Path $release "ImageRenamer-Native-v2.0.105.exe") | Format-List | Out-File (Join-Path $release "SHA256.txt")
+          Get-FileHash -Algorithm SHA256 (Join-Path $release "ImageRenamer-Native-v2.0.105-Portable.zip") | Format-List | Out-File (Join-Path $release "SHA256.txt") -Append
+          Get-FileHash -Algorithm SHA256 (Join-Path $release "ImageRenamer-Native-v2.0.105-Source.zip") | Format-List | Out-File (Join-Path $release "SHA256.txt") -Append
+          Copy-Item ctest-results.txt $release
+          Expand-Archive (Join-Path $release "ImageRenamer-Native-v2.0.105-Portable.zip") (Join-Path $release "verify") -Force
+          if (!(Test-Path (Join-Path $release "verify/ImageRenamer-Native-v2.0.105.exe"))) { throw "Portable ZIP verification failed." }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ImageRenamer-v2.0.105-Release
+          path: |
+            release/ImageRenamer-Native-v2.0.105.exe
+            release/ImageRenamer-Native-v2.0.105-Portable.zip
+            release/ImageRenamer-Native-v2.0.105-Source.zip
+            release/BUILD-INFO.txt
+            release/SHA256.txt
+            release/ctest-results.txt
+          if-no-files-found: error
+          retention-days: 90
