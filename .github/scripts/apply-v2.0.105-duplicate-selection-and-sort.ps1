@@ -59,14 +59,16 @@ Edit-Source "tests/core_tests.cpp" '    Check(IsSupportedImageExtension(L".JPG")
 '@ 'numbered duplicate predicate regression tests'
 
 # Add an independently configurable Ctrl+* binding. VK_MULTIPLY produces the literal '*' label.
-Edit-Source "src/native_settings.hpp" '    ThumbIncrease, ThumbDecrease,
-    Count' '    ThumbIncrease, ThumbDecrease, SelectNumberedDuplicates,
+Edit-Source "src/native_settings.hpp" '    ThumbIncrease, ThumbDecrease, ExportPdf,
+    Count' '    ThumbIncrease, ThumbDecrease, ExportPdf, SelectNumberedDuplicates,
     Count' 'new duplicate-selection shortcut action'
-Edit-Source "src/native_settings.cpp" '    {ShortcutAction::ThumbDecrease,L"thumbDecrease",L"サムネイルを縮小",L"サムネイルの表示サイズを1段階小さくします。",{ VK_OEM_MINUS,false,false,false }}
+Edit-Source "src/native_settings.cpp" '    {ShortcutAction::ThumbDecrease,L"thumbDecrease",L"サムネイルを縮小",L"サムネイルの表示サイズを1段階小さくします。",{ VK_OEM_MINUS,false,false,false }},
+    {ShortcutAction::ExportPdf,L"exportPdf",L"選択画像をPDFに書き出す",L"選択した画像を一覧順で複数ページのPDFに書き出します。",{ VK_RETURN,true,false,true }}
 }};' @'
     {ShortcutAction::ThumbDecrease,L"thumbDecrease",L"サムネイルを縮小",L"サムネイルの表示サイズを1段階小さくします。",{ VK_OEM_MINUS,false,false,false }},
+    {ShortcutAction::ExportPdf,L"exportPdf",L"選択画像をPDFに書き出す",L"選択した画像を一覧順で複数ページのPDFに書き出します。",{ VK_RETURN,true,false,true }},
     {ShortcutAction::SelectNumberedDuplicates,L"selectNumberedDuplicates",L"(数字)付きファイルを選択",L"ファイル名の拡張子直前が(1)などの連番になっている画像だけを選択します。",{ VK_MULTIPLY,true,false,false }}
-}};
+}};'
 '@ 'duplicate-selection shortcut definition'
 Edit-Source "src/native_settings.cpp" 'std::wstring KeyName(UINT key) {
     if (key == VK_OEM_PLUS || key == VK_ADD) return L"+";' @'
@@ -74,9 +76,9 @@ std::wstring KeyName(UINT key) {
     if (key == VK_MULTIPLY) return L"*";
     if (key == VK_OEM_PLUS || key == VK_ADD) return L"+";
 '@ 'asterisk shortcut display'
-Edit-Source "tests/native_settings_tests.cpp" 'Check(definitions.size()==19,"19 configurable shortcut definitions");
-    Check(settings.shortcuts.size()==19,"19 default shortcut bindings");' 'Check(definitions.size()==20,"20 configurable shortcut definitions");
-    Check(settings.shortcuts.size()==20,"20 default shortcut bindings");' 'shortcut definition count'
+Edit-Source "tests/native_settings_tests.cpp" 'Check(definitions.size()==20,"20 configurable shortcut definitions");
+    Check(settings.shortcuts.size()==20,"20 default shortcut bindings");' 'Check(definitions.size()==21,"21 configurable shortcut definitions");
+    Check(settings.shortcuts.size()==21,"21 default shortcut bindings");' 'shortcut definition count'
 Edit-Source "tests/native_settings_tests.cpp" '    const auto ctrlZ=settings.shortcuts[static_cast<std::size_t>(ir::ShortcutAction::Undo)];' @'
     const auto duplicateSelect=settings.shortcuts[static_cast<std::size_t>(ir::ShortcutAction::SelectNumberedDuplicates)];
     Check(duplicateSelect.key==VK_MULTIPLY&&duplicateSelect.ctrl&&!duplicateSelect.alt&&!duplicateSelect.shift,
@@ -185,6 +187,7 @@ Edit-Source "src/main.cpp" '            case ir::ShortcutAction::ThumbDecrease:
                     else AdjustSinglePreviewZoom(-0.1f);
                 }else SetThumbnailSize(thumbnailSize_-ir::kThumbnailSizeStep);
                 break;
+            case ir::ShortcutAction::ExportPdf: ExportSelectedImagesToPdf(); break;
             case ir::ShortcutAction::Count: break;' @'
             case ir::ShortcutAction::ThumbDecrease:
                 if(previewMode_){
@@ -192,6 +195,7 @@ Edit-Source "src/main.cpp" '            case ir::ShortcutAction::ThumbDecrease:
                     else AdjustSinglePreviewZoom(-0.1f);
                 }else SetThumbnailSize(thumbnailSize_-ir::kThumbnailSizeStep);
                 break;
+            case ir::ShortcutAction::ExportPdf: ExportSelectedImagesToPdf(); break;
             case ir::ShortcutAction::SelectNumberedDuplicates:
                 if(!previewMode_)SelectNumberedDuplicates();
                 break;
