@@ -310,7 +310,8 @@ Edit-Source "src/main.cpp" '        case ButtonId::Sort:return sortMode_==SortMo
                 L"。左クリック: 現在ルールを適用／昇降順切替。右クリック: ルール選択。";
         }
 '@ 'sort button tooltip reflects active rule'
-Edit-Source "src/main.cpp" '    void SortByName(){
+$sortMethodsOld = @'
+    void SortByName(){
         if(items_.empty())return;
         ReorderCommand command;
         command.beforeSortMode=sortMode_;
@@ -326,7 +327,9 @@ Edit-Source "src/main.cpp" '    void SortByName(){
             ?L"ファイル名順（昇順）に並べ替えました。Undoで戻せます。"
             :L"ファイル名順（降順）に並べ替えました。Undoで戻せます。";
         UpdateScrollBar();InvalidateRect(hwnd_,nullptr,FALSE);
-    }' @'
+    }
+'@
+$sortMethodsNew = @'
     void SortByCurrentRule() {
         if (items_.empty()) return;
         const auto target = sortMode_ == SortMode::Manual ? lastSortMode_ : OppositeSortMode(sortMode_);
@@ -357,7 +360,9 @@ Edit-Source "src/main.cpp" '    void SortByName(){
         SaveSettings();
         UpdateScrollBar();
         InvalidateRect(hwnd_, nullptr, FALSE);
-    }'@ 'sort rule selection and direction toggle logic'
+    }
+'@
+Edit-Source "src/main.cpp" $sortMethodsOld $sortMethodsNew "sort rule selection and direction toggle logic"
 $sortComparatorOld = @'
         const bool descending=sortMode_==SortMode::NameDescending;
         std::stable_sort(items_.begin(),items_.end(),[&](const auto& left,const auto& right){
