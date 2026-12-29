@@ -76,8 +76,8 @@ std::wstring KeyName(UINT key) {
     if (key == VK_MULTIPLY) return L"*";
     if (key == VK_OEM_PLUS || key == VK_ADD) return L"+";
 '@ 'asterisk shortcut display'
-Edit-Source "tests/native_settings_tests.cpp" 'Check(definitions.size()==20,"20 configurable shortcut definitions");
-    Check(settings.shortcuts.size()==20,"20 default shortcut bindings");' 'Check(definitions.size()==21,"21 configurable shortcut definitions");
+Edit-Source "tests/native_settings_tests.cpp" '    Check(definitions.size()==20,"20 configurable shortcut definitions");
+    Check(settings.shortcuts.size()==20,"20 default shortcut bindings");' '    Check(definitions.size()==21,"21 configurable shortcut definitions");
     Check(settings.shortcuts.size()==21,"21 default shortcut bindings");' 'shortcut definition count'
 Edit-Source "tests/native_settings_tests.cpp" '    const auto ctrlZ=settings.shortcuts[static_cast<std::size_t>(ir::ShortcutAction::Undo)];' @'
     const auto duplicateSelect=settings.shortcuts[static_cast<std::size_t>(ir::ShortcutAction::SelectNumberedDuplicates)];
