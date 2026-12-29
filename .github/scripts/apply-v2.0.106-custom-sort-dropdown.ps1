@@ -18,6 +18,18 @@ function Edit-Source([string]$RelativePath, [string]$Old, [string]$New, [string]
 Edit-Source "CMakeLists.txt" 'project(ImageRenamerNative VERSION 2.0.105 LANGUAGES CXX)' 'project(ImageRenamerNative VERSION 2.0.106 LANGUAGES CXX)' 'CMake product version'
 Edit-Source "CMakeLists.txt" 'OUTPUT_NAME "ImageRenamer-Native-v2.0.105"' 'OUTPUT_NAME "ImageRenamer-Native-v2.0.106"' 'executable output name'
 Edit-Source "src/main.cpp" 'constexpr wchar_t kAppTitle[] = L"Image Renamer Native v2.0.105";' 'constexpr wchar_t kAppTitle[] = L"Image Renamer Native v2.0.106";' 'application title'
+Edit-Source "README.md" '# Image Renamer Native v2.0.105 — Foundation Preview' '# Image Renamer Native v2.0.106 — Foundation Preview' 'README product title'
+Edit-Source "README.md" '## v2.0.105 — (数字)付きファイルの一括選択と3種類のソート' @'
+## v2.0.106 — ソートドロップダウンを独自の半透明ダーク表示へ変更
+
+- ソートボタン右クリックのWindows標準ポップアップを、アプリ独自の半透明黒背景・白文字のメニューへ置き換え。ホバー行は暗い緑灰色、選択中の項目には緑のアクセントを表示する。
+- 角丸の細い枠と画面端に収まる位置補正を追加。Escape、外側クリック、右クリックで閉じられ、上下キーとEnterによる選択も対応。
+- 変更対象はソートメニューの表示のみ。名前順／追加順／更新日時順、左クリックによる昇順・降順切替、設定保存、画像カード右クリックメニュー、Undo/Redoは維持。
+- Windows x64 Releaseビルド、CTest 8/8、EXE起動スモークテスト、配布ZIP整合性をCIで確認。半透明の見え方とホバー操作の目視確認は実機で別途必要。
+
+## v2.0.105 — (数字)付きファイルの一括選択と3種類のソート
+'@ 'README v2.0.106 release note'
+
 $popupHelpers = @'
 struct SortDropdownState { int hoverIndex{-1}; int selectedIndex{-1}; int checkedIndex{-1}; bool done{false}; };
 constexpr int kSortDropdownRowHeight = 36;
