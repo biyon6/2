@@ -7,7 +7,7 @@ on:
       - work/image-renamer-selection-sort
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -68,13 +68,6 @@ jobs:
           foreach ($doc in @("IMAGE-RENAMER-HANDOFF-JA.md","IMAGE-RENAMER-DEVELOPMENT-LOG-JA.md","IMAGE-RENAMER-REGRESSION-LEDGER-JA.md")) {
             if (!(Test-Path (Join-Path $source $doc))) { throw "ImageRenamer-specific document is missing: $doc" }
           }
-          Write-Host "===== native_settings.cpp lines 1-120 ====="
-          $lineNumber = 0
-          Get-Content (Join-Path $source "src/native_settings.cpp") | Select-Object -First 120 | ForEach-Object {
-            $lineNumber++
-            Write-Host ("{0,4}: {1}" -f $lineNumber, $_)
-          }
-          Write-Host "===== end native_settings.cpp ====="
           "SOURCE_ROOT=$source" | Out-File -FilePath $env:GITHUB_ENV -Append
 
       - name: Install codecs
@@ -155,6 +148,46 @@ jobs:
           Copy-Item ctest-results.txt $release
           Expand-Archive (Join-Path $release "ImageRenamer-Native-v2.0.105-Portable.zip") (Join-Path $release "verify") -Force
           if (!(Test-Path (Join-Path $release "verify/ImageRenamer-Native-v2.0.105.exe"))) { throw "Portable ZIP verification failed." }
+
+      - name: Save ImageRenamer-only handoff documents and updated source kit
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $documents = @(
+            "IMAGE-RENAMER-HANDOFF-JA.md",
+            "IMAGE-RENAMER-DEVELOPMENT-LOG-JA.md",
+            "IMAGE-RENAMER-REGRESSION-LEDGER-JA.md"
+          )
+          foreach ($name in $documents) {
+            $sourceDocument = Join-Path $env:SOURCE_ROOT $name
+            if (!(Test-Path -LiteralPath $sourceDocument -PathType Leaf)) {
+              throw "ImageRenamer handoff document missing: $name"
+            }
+            Copy-Item -LiteralPath $sourceDocument -Destination (Join-Path $PWD $name) -Force
+          }
+
+          $updatedArchive = Join-Path $PWD "image-renamer-main-main.v2.0.105.zip"
+          $packageParent = Split-Path -Parent $env:PACKAGE_ROOT
+          tar.exe -a -c -f $updatedArchive -C $packageParent "image-renamer-main-main"
+          if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $updatedArchive -PathType Leaf)) {
+            throw "Could not rebuild the repository source kit ZIP."
+          }
+          tar.exe -tf $updatedArchive | Out-File -FilePath (Join-Path $PWD "source-kit-list.txt") -Encoding utf8
+          if ($LASTEXITCODE -ne 0) { throw "Could not inspect the updated source kit ZIP." }
+          if (!(Select-String -Path (Join-Path $PWD "source-kit-list.txt") -SimpleMatch ".github/scripts/apply-v2.0.105-duplicate-selection-and-sort.ps1" -Quiet)) {
+            throw "The updated source kit does not contain the V2.0.105 patch script."
+          }
+          Copy-Item -LiteralPath $updatedArchive -Destination (Join-Path $PWD "image-renamer-main-main.zip") -Force
+          Remove-Item -LiteralPath $updatedArchive -Force
+          Remove-Item -LiteralPath (Join-Path $PWD "source-kit-list.txt") -Force
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add image-renamer-main-main.zip $documents
+          git commit -m "Save ImageRenamer v2.0.105 source and app-specific handoff [skip ci]"
+          if ($LASTEXITCODE -ne 0) { throw "Could not commit ImageRenamer source and handoff documents." }
+          git push origin "HEAD:$env:GITHUB_REF_NAME"
+          if ($LASTEXITCODE -ne 0) { throw "Could not push ImageRenamer source and handoff documents to the work branch." }
 
       - uses: actions/upload-artifact@v4
         with:
