@@ -24,6 +24,8 @@ jobs:
           $pkg = Join-Path $bundle "image-renamer-main-main"
           $script = ".github/scripts/apply-v2.0.105-duplicate-selection-and-sort.ps1"
           Copy-Item -LiteralPath $script -Destination (Join-Path $pkg $script) -Force
+          $styleScript = ".github/scripts/apply-v2.0.106-custom-sort-dropdown.ps1"
+          Copy-Item -LiteralPath $styleScript -Destination (Join-Path $pkg $styleScript) -Force
 
           $source = Join-Path $PWD "source"
           New-Item -ItemType Directory -Force -Path $source | Out-Null
@@ -65,6 +67,13 @@ jobs:
           }
           if (!(Select-String -Path (Join-Path $source "CMakeLists.txt") -SimpleMatch "VERSION 2.0.106" -Quiet)) {
             throw "Final source version is not 2.0.105."
+          }
+          $mainSource = Get-Content (Join-Path $source "src/main.cpp") -Raw
+          if ($mainSource.Contains("void ShowSortDropdown(int x, int y) {" + [char]10 + "        HMENU menu = CreatePopupMenu();")) {
+            throw "Native Windows sort menu was not removed."
+          }
+          if (!$mainSource.Contains("ShowCustomSortDropdown(hwnd_, screenPoint, checkedIndex)")) {
+            throw "Custom dark sort dropdown is missing."
           }
           foreach ($doc in @("IMAGE-RENAMER-HANDOFF-JA.md","IMAGE-RENAMER-DEVELOPMENT-LOG-JA.md","IMAGE-RENAMER-REGRESSION-LEDGER-JA.md")) {
             if (!(Test-Path (Join-Path $source $doc))) { throw "ImageRenamer-specific document is missing: $doc" }
@@ -185,6 +194,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Could not inspect the updated source kit ZIP." }
           if (!(Select-String -Path (Join-Path $PWD "source-kit-list.txt") -SimpleMatch ".github/scripts/apply-v2.0.105-duplicate-selection-and-sort.ps1" -Quiet)) {
             throw "The updated source kit does not contain the V2.0.105 patch script."
+          }
+          if (!(Select-String -Path (Join-Path $PWD "source-kit-list.txt") -SimpleMatch ".github/scripts/apply-v2.0.106-custom-sort-dropdown.ps1" -Quiet)) {
+            throw "The updated source kit does not contain the V2.0.106 patch script."
           }
           Copy-Item -LiteralPath $updatedArchive -Destination (Join-Path $PWD "image-renamer-main-main.zip") -Force
           Remove-Item -LiteralPath $updatedArchive -Force
