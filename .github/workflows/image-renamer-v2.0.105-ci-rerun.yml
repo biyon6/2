@@ -68,6 +68,13 @@ jobs:
           foreach ($doc in @("IMAGE-RENAMER-HANDOFF-JA.md","IMAGE-RENAMER-DEVELOPMENT-LOG-JA.md","IMAGE-RENAMER-REGRESSION-LEDGER-JA.md")) {
             if (!(Test-Path (Join-Path $source $doc))) { throw "ImageRenamer-specific document is missing: $doc" }
           }
+          Write-Host "===== native_settings.cpp lines 1-120 ====="
+          $lineNumber = 0
+          Get-Content (Join-Path $source "src/native_settings.cpp") | Select-Object -First 120 | ForEach-Object {
+            $lineNumber++
+            Write-Host ("{0,4}: {1}" -f $lineNumber, $_)
+          }
+          Write-Host "===== end native_settings.cpp ====="
           "SOURCE_ROOT=$source" | Out-File -FilePath $env:GITHUB_ENV -Append
 
       - name: Install codecs
