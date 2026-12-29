@@ -136,6 +136,10 @@ jobs:
           Copy-Item (Join-Path $env:SOURCE_ROOT "IMAGE-RENAMER-HANDOFF-JA.md") $portable
           Copy-Item $env:SOURCE_ROOT $sourceCopy -Recurse -Force
           if (Test-Path (Join-Path $sourceCopy "build")) { Remove-Item (Join-Path $sourceCopy "build") -Recurse -Force }
+          $obsoleteInstallerBackup = Join-Path $sourceCopy "packaging/ImageRenamer-Native.iss b"
+          if (Test-Path -LiteralPath $obsoleteInstallerBackup) {
+            Remove-Item -LiteralPath $obsoleteInstallerBackup -Recurse -Force
+          }
 
           Compress-Archive -Path (Join-Path $portable "*") -DestinationPath (Join-Path $release "ImageRenamer-Native-v2.0.105-Portable.zip")
           Compress-Archive -Path (Join-Path $sourceCopy "*") -DestinationPath (Join-Path $release "ImageRenamer-Native-v2.0.105-Source.zip")
@@ -167,7 +171,11 @@ jobs:
           }
 
           $updatedArchive = Join-Path $PWD "image-renamer-main-main.v2.0.105.zip"
-          $packageParent = Split-Path -Parent $env:PACKAGE_ROOT
+          $packageParent = Join-Path $PWD "bundle"
+          $packageRoot = Join-Path $packageParent "image-renamer-main-main"
+          if (!(Test-Path -LiteralPath $packageRoot -PathType Container)) {
+            throw "The reconstructed ImageRenamer source kit folder is missing."
+          }
           tar.exe -a -c -f $updatedArchive -C $packageParent "image-renamer-main-main"
           if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $updatedArchive -PathType Leaf)) {
             throw "Could not rebuild the repository source kit ZIP."
