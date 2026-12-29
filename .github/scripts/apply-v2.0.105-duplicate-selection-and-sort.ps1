@@ -322,6 +322,8 @@ $sortMethodsOld = @'
         sortMode_=command.afterSortMode;
         SortItemsByCurrentMode();
         for(const auto& item:items_)command.afterOrder.push_back(item.id);
+        if(command.beforeOrder!=command.afterOrder)
+            CapturePendingOrderBaseline(command.beforeOrder);
         PushHistory(std::move(command));
         statusMessage_=sortMode_==SortMode::NameAscending
             ?L"ファイル名順（昇順）に並べ替えました。Undoで戻せます。"
