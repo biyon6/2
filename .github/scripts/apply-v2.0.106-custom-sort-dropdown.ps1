@@ -187,6 +187,8 @@ Edit-Source "IMAGE-RENAMER-DEVELOPMENT-LOG-JA.md" '# Image Renamer Native — �
 - 影響範囲：ソートボタン右クリックの表示処理と追加したウィンドウプロシージャ。ソートロジック・設定保存・画像カードの右クリックメニューは変更しない。
 - 再発防止：メニュー項目の選択結果を0〜2へ対応付け、既存 SortByRule のみ呼び出す。ソートメニュー経路にWindows標準メニューAPIがないことをソース検査し、ビルドと既存回帰テストを行う。
 - 検証：Windows x64 Releaseビルド、CTest、起動スモークテスト、ZIP整合性、ハッシュ検証をCIで実行。GUIの実際の透過度・ホバー視認性は手動実機確認が必要。
+- 初回ビルドの失敗と修正：GetSystemMetrics由来のintとPOINT座標のLONGをstd::min/std::maxへ混在させたためMSVCの型推論が失敗。座標をintへ明示変換してクランプし、LONGへ戻すよう修正。SetWindowRgn失敗時のHRGN解放も追加。
+- 検証：Windows x64 Releaseビルド、CTest、起動スモークテスト、ZIP整合性、ハッシュ検証をCIで実行。GUIの実際の透過度・ホバー視認性は手動実機確認が必要。
 
 '@ 'development log v2.0.106 entry'
 Edit-Source "IMAGE-RENAMER-REGRESSION-LEDGER-JA.md" '現行製品：v2.0.105' '現行製品：v2.0.106' 'regression ledger product version'
@@ -200,6 +202,7 @@ Edit-Source "IMAGE-RENAMER-REGRESSION-LEDGER-JA.md" '# Image Renamer Native — 
 - 影響範囲：ソートボタンの右クリック表示のみ。画像カード右クリックメニューは既存動作を維持。
 - 回帰テスト：Windows x64ビルド、CTest全件、起動スモーク、ソース検査でソートメニューが CreatePopupMenu／TrackPopupMenu を使用しないこと。GUIの透過・ホバー・外側クリックは手動確認項目として区別。
 - 注意：レイヤードウィンドウ作成／アルファ設定に失敗した場合はメニューを開かず、安全にキャンセルする。元のネイティブメニューへフォールバックしてデザイン不一致を隠さない。
+- ビルド回帰：Win32 POINTのLONGと画面寸法intを直接std::min/std::maxに渡すとMSVC型推論でコンパイルエラーになる。座標はintに明示変換してクランプし、代入時にLONGへ戻す。
 
 '@ 'regression ledger v2.0.106 entry'
 
