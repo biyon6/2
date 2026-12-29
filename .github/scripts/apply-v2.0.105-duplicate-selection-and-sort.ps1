@@ -225,6 +225,7 @@ Edit-Source "src/main.cpp" '    void RightClick(int x, int y) {
         AppendMenuW(menu, MF_STRING, 2, L"ファイル名を変更");
         AppendMenuW(menu, MF_STRING, 3, L"ファイルの場所を開く");
         AppendMenuW(menu, MF_STRING, 4, L"比較マークを切り替え");
+        AppendMenuW(menu, MF_STRING, 6, L"PDFに書き出す\tCtrl+Shift+Enter");
         AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
         AppendMenuW(menu, MF_STRING, 5, L"一覧から除外（元ファイルは削除しない）");
         POINT screenPoint{x, y};
@@ -236,6 +237,7 @@ Edit-Source "src/main.cpp" '    void RightClick(int x, int y) {
         case 3: RevealSelected(); break;
         case 4: ToggleComparisonMark(); break;
         case 5: RemoveSelectedFromList(); break;
+        case 6: ExportSelectedImagesToPdf(); break;
         }
     }' @'
     void ShowSortDropdown(int x, int y) {
@@ -281,6 +283,7 @@ Edit-Source "src/main.cpp" '    void RightClick(int x, int y) {
         AppendMenuW(menu, MF_STRING, 2, L"ファイル名を変更");
         AppendMenuW(menu, MF_STRING, 3, L"ファイルの場所を開く");
         AppendMenuW(menu, MF_STRING, 4, L"比較マークを切り替え");
+        AppendMenuW(menu, MF_STRING, 6, L"PDFに書き出す\tCtrl+Shift+Enter");
         AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
         AppendMenuW(menu, MF_STRING, 5, L"一覧から除外（元ファイルは削除しない）");
         POINT screenPoint{x, y};
@@ -292,6 +295,7 @@ Edit-Source "src/main.cpp" '    void RightClick(int x, int y) {
         case 3: RevealSelected(); break;
         case 4: ToggleComparisonMark(); break;
         case 5: RemoveSelectedFromList(); break;
+        case 6: ExportSelectedImagesToPdf(); break;
         }
     }
 '@ 'right-click sort dropdown without changing image context menu'
