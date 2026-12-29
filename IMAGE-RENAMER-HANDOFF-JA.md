@@ -1,8 +1,8 @@
 # Image Renamer Native — 完全開発引継ぎ
 
-最終更新：2026-11-11  
+最終更新：2026-12-30  
 製品バージョン：**v2.0.105**  
-開発ブランチ：`main`  
+作業ブランチ：`work/image-renamer-selection-sort`（レビュー待ち。mainは未変更）  
 最新の修正：v2.0.105で(数字)付きファイル選択ショートカットと、名前／追加／更新日時の3基準ソートを追加。v2.0.104のドラッグ並び替え後アンカー修正も維持。v2.0.103のPDF保存先・既定ファイル名修正も維持。
 
 > 新しいチャットで最初に読む文書。再発・ビルド失敗の詳細は必ず [IMAGE-RENAMER-REGRESSION-LEDGER-JA.md](IMAGE-RENAMER-REGRESSION-LEDGER-JA.md) も読む。バージョン別の全履歴は [README.md](README.md) に保存している。
