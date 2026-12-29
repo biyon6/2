@@ -163,6 +163,44 @@ $newMenu = @'
     }
 '@
 Edit-Source "src/main.cpp" $oldMenu $newMenu 'replace native sort menu'
+Edit-Source "IMAGE-RENAMER-HANDOFF-JA.md" '製品バージョン：**v2.0.105**' '製品バージョン：**v2.0.106**' 'handoff product version'
+Edit-Source "IMAGE-RENAMER-HANDOFF-JA.md" '# Image Renamer Native — 完全開発引継ぎ' @'
+# Image Renamer Native — 完全開発引継ぎ
+
+## v2.0.106 — ソートメニューを独自の半透明ダーク表示へ変更
+- 症状：ソートボタンの右クリックメニューがWindows標準のポップアップメニューとして表示され、アプリの暗色UIと不一致。
+- 原因：ソート基準選択に CreatePopupMenu／TrackPopupMenu を使用していた。
+- 修正：ソート基準メニューのみ、独自描画の半透明黒ポップアップへ置換。白文字、暗いホバー行、緑の選択アクセントを使用し、角丸・画面端への配置補正を追加。
+- 影響範囲：ソートボタン右クリックのメニュー表示だけ。項目選択後の SortByRule、ソート状態保存、左クリックの昇降順切替、画像カード右クリックメニューは維持。
+- 再発防止：メニュー描画を ShowCustomSortDropdown に集約。Windows標準メニューAPIがこの経路に戻らないことをソース検査し、Windows CIでビルド・CTest・起動確認を実施する。
+- 注意：半透明合成や実際のホバー表示はWindows実機でのGUI確認が必要。自動テストを手動視認の代替とは扱わない。
+
+'@ 'handoff v2.0.106 styling note'
+Edit-Source "IMAGE-RENAMER-DEVELOPMENT-LOG-JA.md" '# Image Renamer Native — 継続開発ログ' @'
+# Image Renamer Native — 継続開発ログ
+
+## 2026-12-30 — v2.0.106：ソートドロップダウンの独自ダーク描画
+- 症状：右クリックのソート選択がWindows標準メニューになり、半透明黒背景・白文字のアプリ内デザインに合わない。
+- 原因：ShowSortDropdown が CreatePopupMenu／AppendMenuW／TrackPopupMenu でネイティブメニューを作成していた。
+- 修正：ソート選択だけを独自の WS_EX_LAYERED ポップアップに変更。全体アルファ226/255、黒に近い背景、白文字、ホバー時の暗い緑灰色、選択中の緑アクセント、角丸枠を描画。クリック外・右クリック・Escapeで閉じ、上下キーとEnterも対応。
+- 影響範囲：ソートボタン右クリックの表示処理と追加したウィンドウプロシージャ。ソートロジック・設定保存・画像カードの右クリックメニューは変更しない。
+- 再発防止：メニュー項目の選択結果を0〜2へ対応付け、既存 SortByRule のみ呼び出す。ソートメニュー経路にWindows標準メニューAPIがないことをソース検査し、ビルドと既存回帰テストを行う。
+- 検証：Windows x64 Releaseビルド、CTest、起動スモークテスト、ZIP整合性、ハッシュ検証をCIで実行。GUIの実際の透過度・ホバー視認性は手動実機確認が必要。
+
+'@ 'development log v2.0.106 entry'
+Edit-Source "IMAGE-RENAMER-REGRESSION-LEDGER-JA.md" '# Image Renamer Native — 再発・失敗・回帰防止台帳' @'
+# Image Renamer Native — 再発・失敗・回帰防止台帳
+
+## UI-SORT-01 — ソートドロップダウンがWindows標準デザインになる（v2.0.105 → v2.0.106）
+- 症状：ソートボタン右クリック時のメニューがOS標準外観になり、アプリ指定の半透明黒背景・白文字と一致しない。
+- 原因：ソートメニューにWin32 HMENU と TrackPopupMenu を使用。
+- 対策：独自の半透明レイヤードポップアップとGDI描画へ置換。ホバー行・選択中の緑アクセント・角丸を描画し、選択結果は既存の SortByRule へ渡す。
+- 影響範囲：ソートボタンの右クリック表示のみ。画像カード右クリックメニューは既存動作を維持。
+- 回帰テスト：Windows x64ビルド、CTest全件、起動スモーク、ソース検査でソートメニューが CreatePopupMenu／TrackPopupMenu を使用しないこと。GUIの透過・ホバー・外側クリックは手動確認項目として区別。
+- 注意：レイヤードウィンドウ作成／アルファ設定に失敗した場合はメニューを開かず、安全にキャンセルする。元のネイティブメニューへフォールバックしてデザイン不一致を隠さない。
+
+'@ 'regression ledger v2.0.106 entry'
+
 $main = Read-TextLf (Join-Path $ProjectRoot "src/main.cpp")
 if ($main.Contains("void ShowSortDropdown(int x, int y) {" + [char]10 + "        HMENU menu = CreatePopupMenu();")) { throw "Native sort popup implementation is still present." }
 if (!$main.Contains("ShowCustomSortDropdown(hwnd_, screenPoint, checkedIndex)")) { throw "Custom sort dropdown call is missing." }
