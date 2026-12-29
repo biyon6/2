@@ -32,22 +32,24 @@ $buildWorkflowPath = Join-Path $ProjectRoot ".github/workflows/build-windows.yml
 if (!(Test-Path -LiteralPath $buildWorkflowPath -PathType Leaf)) { throw "Source Windows build workflow is missing." }
 $buildWorkflow = Read-TextLf $buildWorkflowPath
 $workflowReplacements = @(
-    @("build/Release/ImageRenamer-Native-v2.0.87.exe", "build/Release/ImageRenamer.exe", 2),
-    @("ImageRenamer-Native-v2.0.87-Windows-x64.zip", "ImageRenamer-Windows-x64.zip", 2),
-    @("ImageRenamer-Native-v2.0.87-Source.zip", "ImageRenamer-Source.zip", 2),
-    @("ImageRenamer-Native-v2.0.87-Windows-x64", "ImageRenamer-Windows-x64", 1),
-    @("ImageRenamer-Native-v2.0.87-Source", "ImageRenamer-Source", 1)
+    @{ Old = "build/Release/ImageRenamer-Native-v2.0.87.exe"; New = "build/Release/ImageRenamer.exe"; Count = 2 },
+    @{ Old = "ImageRenamer-Native-v2.0.87-Windows-x64.zip"; New = "ImageRenamer-Windows-x64.zip"; Count = 2 },
+    @{ Old = "ImageRenamer-Native-v2.0.87-Source.zip"; New = "ImageRenamer-Source.zip"; Count = 2 },
+    @{ Old = "ImageRenamer-Native-v2.0.87-Windows-x64"; New = "ImageRenamer-Windows-x64"; Count = 1 },
+    @{ Old = "ImageRenamer-Native-v2.0.87-Source"; New = "ImageRenamer-Source"; Count = 1 }
 )
 foreach ($replacement in $workflowReplacements) {
-    $old = [string]$replacement[0]
-    $new = [string]$replacement[1]
-    $expected = [int]$replacement[2]
+    $old = [string]$replacement.Old
+    $new = [string]$replacement.New
+    $expected = [int]$replacement.Count
     $count = [regex]::Matches($buildWorkflow, [regex]::Escape($old)).Count
     if ($count -ne $expected) {
         throw "Expected $expected occurrence(s) of '$old' in build-windows.yml; found $count."
     }
     $buildWorkflow = $buildWorkflow.Replace($old, $new)
 }
+Write-TextLf $buildWorkflowPath $buildWorkflow
+
 if ($buildWorkflow.Contains("ImageRenamer-Native-v2.0.87")) { throw "Stale versioned output name remains in build-windows.yml." }
 if (!$buildWorkflow.Contains('build/Release/ImageRenamer.exe')) { throw "Standalone build workflow does not target ImageRenamer.exe." }
 Write-TextLf $buildWorkflowPath $buildWorkflow
