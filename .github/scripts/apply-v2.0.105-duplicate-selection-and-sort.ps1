@@ -358,16 +358,13 @@ Edit-Source "src/main.cpp" '    void SortByName(){
         UpdateScrollBar();
         InvalidateRect(hwnd_, nullptr, FALSE);
     }'@ 'sort rule selection and direction toggle logic'
-Edit-Source "src/main.cpp" '    void SortItemsByCurrentMode(){
-        if(sortMode_==SortMode::Manual)return;
+Edit-Source "src/main.cpp" @'
         const bool descending=sortMode_==SortMode::NameDescending;
         std::stable_sort(items_.begin(),items_.end(),[&](const auto& left,const auto& right){
             const int order=CompareFileNamesNatural(left.name,right.name);
             return descending?order>0:order<0;
         });
-    }' @'
-    void SortItemsByCurrentMode() {
-        if (sortMode_ == SortMode::Manual) return;
+'@ @'
         const bool descending = IsDescendingSortMode(sortMode_);
         const auto rule = AscendingSortMode(sortMode_);
         std::stable_sort(items_.begin(), items_.end(), [&](const auto& left, const auto& right) {
@@ -383,7 +380,6 @@ Edit-Source "src/main.cpp" '    void SortItemsByCurrentMode(){
             }
             return descending ? order > 0 : order < 0;
         });
-    }
 '@ 'sort by name addition sequence and last-write time'
 Edit-Source "src/main.cpp" '    bool ApplyHistory(ReorderCommand& c,bool forward){
         if(!ApplyOrder(forward?c.afterOrder:c.beforeOrder))return false;
