@@ -1,5 +1,16 @@
 # Image Renamer Native — 継続開発ログ
 
+## 2026-12-30 — v2.0.106：ソートドロップダウンの独自ダーク描画
+- 症状：右クリックのソート選択がWindows標準メニューになり、半透明黒背景・白文字のアプリ内デザインに合わない。
+- 原因：ShowSortDropdown が CreatePopupMenu／AppendMenuW／TrackPopupMenu でネイティブメニューを作成していた。
+- 修正：ソート選択だけを独自の WS_EX_LAYERED ポップアップに変更。全体アルファ226/255、黒に近い背景、白文字、ホバー時の暗い緑灰色、選択中の緑アクセント、角丸枠を描画。クリック外・右クリック・Escapeで閉じ、上下キーとEnterも対応。
+- 影響範囲：ソートボタン右クリックの表示処理と追加したウィンドウプロシージャ。ソートロジック・設定保存・画像カードの右クリックメニューは変更しない。
+- 再発防止：メニュー項目の選択結果を0〜2へ対応付け、既存 SortByRule のみ呼び出す。ソートメニュー経路にWindows標準メニューAPIがないことをソース検査し、ビルドと既存回帰テストを行う。
+- 検証：Windows x64 Releaseビルド、CTest、起動スモークテスト、ZIP整合性、ハッシュ検証をCIで実行。GUIの実際の透過度・ホバー視認性は手動実機確認が必要。
+- 初回ビルドの失敗と修正：GetSystemMetrics由来のintとPOINT座標のLONGをstd::min/std::maxへ混在させたためMSVCの型推論が失敗。座標をintへ明示変換してクランプし、LONGへ戻すよう修正。SetWindowRgn失敗時のHRGN解放も追加。
+- 検証：Windows x64 Releaseビルド、CTest、起動スモークテスト、ZIP整合性、ハッシュ検証をCIで実行。GUIの実際の透過度・ホバー視認性は手動実機確認が必要。
+
+
 このファイルはチャットをまたいで残す追記型の修正履歴。最新の状態・再開手順は [IMAGE-RENAMER-HANDOFF-JA.md](IMAGE-RENAMER-HANDOFF-JA.md) を参照。機能の過去履歴は [README.md](README.md) のバージョン別一覧も参照する。
 
 ---
