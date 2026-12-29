@@ -76,7 +76,7 @@ jobs:
           $vcpkg = Get-Command vcpkg -ErrorAction Stop
           $root = Split-Path -Parent $vcpkg.Source
           "VCPKG_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Append
-          & $vcpkg.Source install libjpeg-turbo:x64-windows-static zlib:x64-windows-static libwebp:x64-windows-static
+          & $vcpkg.Source install "libjpeg-turbo[turbojpeg]:x64-windows-static" zlib:x64-windows-static libwebp:x64-windows-static
           if ($LASTEXITCODE -ne 0) { throw "vcpkg codec installation failed." }
 
       - name: Configure x64 Release
