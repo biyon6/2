@@ -723,6 +723,17 @@ foreach($pair in $renames){
         Move-Item -LiteralPath $oldPath -Destination $newPath
     }
 }
+Edit-Source "IMAGE-RENAMER-HANDOFF-JA.md" '最終更新：2026-11-11  
+製品バージョン：**v2.0.105**  
+開発ブランチ：`main`' '最終更新：2026-12-30  
+製品バージョン：**v2.0.105**  
+作業ブランチ：`work/image-renamer-selection-sort`（レビュー待ち。mainは未変更）' 'ImageRenamer handoff branch/date metadata'
+Edit-Source "IMAGE-RENAMER-REGRESSION-LEDGER-JA.md" '最終更新：2026-11-11  
+現行製品：v2.0.105  
+対象ブランチ：main' '最終更新：2026-12-30  
+現行製品：v2.0.105  
+作業ブランチ：work/image-renamer-selection-sort（レビュー待ち。mainは未変更）' 'ImageRenamer regression ledger branch/date metadata'
+
 Get-ChildItem -LiteralPath $ProjectRoot -Recurse -File |
     Where-Object { $_.Extension -in @(".md",".yml") } |
     ForEach-Object {
