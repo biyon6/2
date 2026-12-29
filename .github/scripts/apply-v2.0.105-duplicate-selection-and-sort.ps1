@@ -43,6 +43,17 @@ bool IsNumberedDuplicateSuffix(std::wstring_view fileName) noexcept {
 std::wstring LowerInvariant(std::wstring_view value) {
 '@ 'numbered duplicate suffix predicate'
 
+Edit-Source "src/app_core.hpp" 'bool IsNumberedDuplicateSuffix(std::wstring_view fileName) noexcept;' @'
+enum class ImageSortCriterion : std::uint8_t { Name, Added, Modified };
+// nameComparison must be the existing natural filename comparison (-1, 0, +1).
+bool IsImageSortKeyLess(int nameComparison,
+                        std::uint64_t leftAddedOrder, std::uint64_t rightAddedOrder,
+                        std::filesystem::file_time_type leftModified,
+                        std::filesystem::file_time_type rightModified,
+                        ImageSortCriterion criterion, bool descending) noexcept;
+bool IsNumberedDuplicateSuffix(std::wstring_view fileName) noexcept;
+'@ 'testable shared image sort comparator'
+
 # Test the filename parser independently of the Win32 UI.
 Edit-Source "tests/core_tests.cpp" '    Check(IsSupportedImageExtension(L".JPG"), "JPG extension");' @'
     Check(IsNumberedDuplicateSuffix(L"photo (1).jpg") &&
@@ -57,6 +68,76 @@ Edit-Source "tests/core_tests.cpp" '    Check(IsSupportedImageExtension(L".JPG")
           "non-terminal, non-numeric, and ordinary numbered names are not duplicate candidates");
     Check(IsSupportedImageExtension(L".JPG"), "JPG extension");
 '@ 'numbered duplicate predicate regression tests'
+
+Edit-Source "src/app_core.cpp" @'
+std::wstring LowerInvariant(std::wstring_view value) {
+'@ @'
+bool IsImageSortKeyLess(int nameComparison,
+                        std::uint64_t leftAddedOrder, std::uint64_t rightAddedOrder,
+                        std::filesystem::file_time_type leftModified,
+                        std::filesystem::file_time_type rightModified,
+                        ImageSortCriterion criterion, bool descending) noexcept {
+    int comparison = 0;
+    switch (criterion) {
+    case ImageSortCriterion::Name:
+        comparison = nameComparison;
+        break;
+    case ImageSortCriterion::Added:
+        comparison = leftAddedOrder < rightAddedOrder ? -1 :
+                     leftAddedOrder > rightAddedOrder ? 1 : 0;
+        break;
+    case ImageSortCriterion::Modified:
+        comparison = leftModified < rightModified ? -1 :
+                     leftModified > rightModified ? 1 : 0;
+        break;
+    }
+    return descending ? comparison > 0 : comparison < 0;
+}
+
+std::wstring LowerInvariant(std::wstring_view value) {
+'@ 'implement shared image sort comparator'
+
+Edit-Source "tests/core_tests.cpp" '    Check(IsSupportedImageExtension(L".JPG"), "JPG extension");' @'
+    const auto olderWriteTime = std::filesystem::file_time_type{
+        std::filesystem::file_time_type::duration{100}};
+    const auto newerWriteTime = std::filesystem::file_time_type{
+        std::filesystem::file_time_type::duration{200}};
+    Check(IsImageSortKeyLess(-1, 2, 1, olderWriteTime, newerWriteTime,
+                             ImageSortCriterion::Name, false) &&
+          IsImageSortKeyLess(1, 2, 1, olderWriteTime, newerWriteTime,
+                             ImageSortCriterion::Name, true) &&
+          !IsImageSortKeyLess(-1, 2, 1, olderWriteTime, newerWriteTime,
+                              ImageSortCriterion::Name, true),
+          "name sort preserves the natural-comparison result in both directions");
+    Check(IsImageSortKeyLess(0, 1, 2, olderWriteTime, newerWriteTime,
+                             ImageSortCriterion::Added, false) &&
+          IsImageSortKeyLess(0, 2, 1, olderWriteTime, newerWriteTime,
+                             ImageSortCriterion::Added, true) &&
+          !IsImageSortKeyLess(0, 1, 2, olderWriteTime, newerWriteTime,
+                              ImageSortCriterion::Added, true),
+          "added-order sort is ascending and descending by the stable addition sequence");
+    Check(IsImageSortKeyLess(0, 2, 1, olderWriteTime, newerWriteTime,
+                             ImageSortCriterion::Modified, false) &&
+          IsImageSortKeyLess(0, 2, 1, newerWriteTime, olderWriteTime,
+                             ImageSortCriterion::Modified, true) &&
+          !IsImageSortKeyLess(0, 2, 1, olderWriteTime, newerWriteTime,
+                              ImageSortCriterion::Modified, true),
+          "modified-time sort is ascending and descending by last-write time");
+    Check(!IsImageSortKeyLess(0, 7, 7, olderWriteTime, olderWriteTime,
+                              ImageSortCriterion::Name, false) &&
+          !IsImageSortKeyLess(0, 7, 7, olderWriteTime, olderWriteTime,
+                              ImageSortCriterion::Name, true) &&
+          !IsImageSortKeyLess(0, 7, 7, olderWriteTime, olderWriteTime,
+                              ImageSortCriterion::Added, false) &&
+          !IsImageSortKeyLess(0, 7, 7, olderWriteTime, olderWriteTime,
+                              ImageSortCriterion::Added, true) &&
+          !IsImageSortKeyLess(0, 7, 7, olderWriteTime, olderWriteTime,
+                              ImageSortCriterion::Modified, false) &&
+          !IsImageSortKeyLess(0, 7, 7, olderWriteTime, olderWriteTime,
+                              ImageSortCriterion::Modified, true),
+          "sort comparators treat equal keys as equivalent so stable_sort preserves existing order");
+    Check(IsSupportedImageExtension(L".JPG"), "JPG extension");
+'@ 'automated sort criterion direction and stability tests'
 
 # Add an independently configurable Ctrl+* binding. VK_MULTIPLY produces the literal '*' label.
 Edit-Source "src/native_settings.hpp" '    MoveUp, MoveDown, FirstImage, LastImage, ThumbIncrease, ThumbDecrease, ExportPdf,
@@ -509,6 +590,37 @@ Edit-Source "src/main.cpp" '        sortMode_=static_cast<SortMode>(savedSortMod
         sidePreviewSpreadPairingOffset_=spreadOffset;' '        sortMode_=static_cast<SortMode>(savedSortMode);
         lastSortMode_=static_cast<SortMode>(savedLastSortMode);
         sidePreviewSpreadPairingOffset_=spreadOffset;' 'restore current sort rule'
+
+$sortComparatorOld = @'
+        const bool descending = IsDescendingSortMode(sortMode_);
+        const auto rule = AscendingSortMode(sortMode_);
+        std::stable_sort(items_.begin(), items_.end(), [&](const auto& left, const auto& right) {
+            int order = 0;
+            if (rule == SortMode::NameAscending) {
+                order = CompareFileNamesNatural(left.name, right.name);
+            } else if (rule == SortMode::AddedAscending) {
+                order = left.addedOrder < right.addedOrder ? -1 :
+                        left.addedOrder > right.addedOrder ? 1 : 0;
+            } else {
+                order = left.modified < right.modified ? -1 :
+                        left.modified > right.modified ? 1 : 0;
+            }
+            return descending ? order > 0 : order < 0;
+        });
+'@
+$sortComparatorNew = @'
+        const bool descending = IsDescendingSortMode(sortMode_);
+        const auto rule = AscendingSortMode(sortMode_);
+        const auto criterion = rule == SortMode::NameAscending ? ir::ImageSortCriterion::Name :
+            rule == SortMode::AddedAscending ? ir::ImageSortCriterion::Added : ir::ImageSortCriterion::Modified;
+        std::stable_sort(items_.begin(), items_.end(), [&](const auto& left, const auto& right) {
+            const int nameComparison = criterion == ir::ImageSortCriterion::Name
+                ? CompareFileNamesNatural(left.name, right.name) : 0;
+            return ir::IsImageSortKeyLess(nameComparison,
+                left.addedOrder, right.addedOrder, left.modified, right.modified, criterion, descending);
+        });
+'@
+Edit-Source "src/main.cpp" $sortComparatorOld $sortComparatorNew "use the tested sort comparator without changing natural filename ordering"
 
 # Add current sort rule state beside the active sorted/manual state.
 Edit-Source "src/main.cpp" '    SortMode sortMode_{SortMode::NameAscending};
