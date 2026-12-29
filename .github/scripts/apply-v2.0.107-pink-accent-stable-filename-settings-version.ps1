@@ -31,7 +31,7 @@ Edit-Source "packaging/ImageRenamer-Native.iss" 'OutputBaseFilename=ImageRenamer
 $readmePath = Join-Path $ProjectRoot "README.md"
 $readme = Read-TextLf $readmePath
 # Remove the old top heading regardless of the exact historical version label.
-$readme = [regex]::Replace($readme, '\A[^\n]*\n(?:\n)?', '', 1)
+$readme = [regex]::Replace($readme, '\A[^\n]*\n(?:\n)?', '')
 $releaseNotes = @'
 # ImageRenamer — Windows Native
 
