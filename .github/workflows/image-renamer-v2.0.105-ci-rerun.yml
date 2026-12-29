@@ -1,4 +1,4 @@
-name: ImageRenamer v2.0.105 Windows validation
+name: ImageRenamer v2.0.106 Windows validation
 # Re-run after applying the corrected shortcut-count regression edit.
 
 on:
@@ -53,7 +53,8 @@ jobs:
             "apply-v2.0.102-pdf-export.ps1",
             "apply-v2.0.103-pdf-save-next-to-source.ps1",
             "apply-v2.0.104-selection-anchor-follows-reorder.ps1",
-            "apply-v2.0.105-duplicate-selection-and-sort.ps1"
+            "apply-v2.0.105-duplicate-selection-and-sort.ps1",
+            "apply-v2.0.106-custom-sort-dropdown.ps1"
           )
           foreach ($name in $patches) {
             $path = Join-Path $pkg ".github/scripts/$name"
@@ -62,7 +63,7 @@ jobs:
             & $path -ProjectRoot $source
             if ($LASTEXITCODE -ne 0) { throw "Patch failed: $name" }
           }
-          if (!(Select-String -Path (Join-Path $source "CMakeLists.txt") -SimpleMatch "VERSION 2.0.105" -Quiet)) {
+          if (!(Select-String -Path (Join-Path $source "CMakeLists.txt") -SimpleMatch "VERSION 2.0.106" -Quiet)) {
             throw "Final source version is not 2.0.105."
           }
           foreach ($doc in @("IMAGE-RENAMER-HANDOFF-JA.md","IMAGE-RENAMER-DEVELOPMENT-LOG-JA.md","IMAGE-RENAMER-REGRESSION-LEDGER-JA.md")) {
@@ -100,7 +101,7 @@ jobs:
       - name: Verify executable startup
         shell: pwsh
         run: |
-          $exe = Join-Path $env:SOURCE_ROOT "build/Release/ImageRenamer-Native-v2.0.105.exe"
+          $exe = Join-Path $env:SOURCE_ROOT "build/Release/ImageRenamer-Native-v2.0.106.exe"
           if (!(Test-Path $exe)) { throw "The V2.0.105 executable is missing." }
           if ((Get-Item $exe).Length -lt 20000) { throw "The executable is unexpectedly small." }
           $p = Start-Process -FilePath $exe -WorkingDirectory (Split-Path -Parent $exe) -PassThru
@@ -129,7 +130,7 @@ jobs:
           $portable = Join-Path $release "portable"
           $sourceCopy = Join-Path $release "source"
           New-Item -ItemType Directory -Force -Path $portable | Out-Null
-          $exe = Join-Path $env:SOURCE_ROOT "build/Release/ImageRenamer-Native-v2.0.105.exe"
+          $exe = Join-Path $env:SOURCE_ROOT "build/Release/ImageRenamer-Native-v2.0.106.exe"
           Copy-Item $exe $portable
           Copy-Item (Join-Path $env:SOURCE_ROOT "assets") (Join-Path $portable "assets") -Recurse -Force
           Copy-Item (Join-Path $env:SOURCE_ROOT "README.md") $portable
@@ -141,17 +142,17 @@ jobs:
             Remove-Item -LiteralPath $obsoleteInstallerBackup -Recurse -Force
           }
 
-          Compress-Archive -Path (Join-Path $portable "*") -DestinationPath (Join-Path $release "ImageRenamer-Native-v2.0.105-Portable.zip")
-          Compress-Archive -Path (Join-Path $sourceCopy "*") -DestinationPath (Join-Path $release "ImageRenamer-Native-v2.0.105-Source.zip")
-          Copy-Item $exe (Join-Path $release "ImageRenamer-Native-v2.0.105.exe")
-          $buildInfo = @("ImageRenamer Native v2.0.105","Base v2.0.86 plus patches 87-105","Repository biyon6/2","Commit $env:GITHUB_SHA") -join [Environment]::NewLine
+          Compress-Archive -Path (Join-Path $portable "*") -DestinationPath (Join-Path $release "ImageRenamer-Native-v2.0.106-Portable.zip")
+          Compress-Archive -Path (Join-Path $sourceCopy "*") -DestinationPath (Join-Path $release "ImageRenamer-Native-v2.0.106-Source.zip")
+          Copy-Item $exe (Join-Path $release "ImageRenamer-Native-v2.0.106.exe")
+          $buildInfo = @("ImageRenamer Native v2.0.106","Base v2.0.86 plus patches 87-105","Repository biyon6/2","Commit $env:GITHUB_SHA") -join [Environment]::NewLine
           Set-Content (Join-Path $release "BUILD-INFO.txt") -Value $buildInfo
-          Get-FileHash -Algorithm SHA256 (Join-Path $release "ImageRenamer-Native-v2.0.105.exe") | Format-List | Out-File (Join-Path $release "SHA256.txt")
-          Get-FileHash -Algorithm SHA256 (Join-Path $release "ImageRenamer-Native-v2.0.105-Portable.zip") | Format-List | Out-File (Join-Path $release "SHA256.txt") -Append
-          Get-FileHash -Algorithm SHA256 (Join-Path $release "ImageRenamer-Native-v2.0.105-Source.zip") | Format-List | Out-File (Join-Path $release "SHA256.txt") -Append
+          Get-FileHash -Algorithm SHA256 (Join-Path $release "ImageRenamer-Native-v2.0.106.exe") | Format-List | Out-File (Join-Path $release "SHA256.txt")
+          Get-FileHash -Algorithm SHA256 (Join-Path $release "ImageRenamer-Native-v2.0.106-Portable.zip") | Format-List | Out-File (Join-Path $release "SHA256.txt") -Append
+          Get-FileHash -Algorithm SHA256 (Join-Path $release "ImageRenamer-Native-v2.0.106-Source.zip") | Format-List | Out-File (Join-Path $release "SHA256.txt") -Append
           Copy-Item ctest-results.txt $release
-          Expand-Archive (Join-Path $release "ImageRenamer-Native-v2.0.105-Portable.zip") (Join-Path $release "verify") -Force
-          if (!(Test-Path (Join-Path $release "verify/ImageRenamer-Native-v2.0.105.exe"))) { throw "Portable ZIP verification failed." }
+          Expand-Archive (Join-Path $release "ImageRenamer-Native-v2.0.106-Portable.zip") (Join-Path $release "verify") -Force
+          if (!(Test-Path (Join-Path $release "verify/ImageRenamer-Native-v2.0.106.exe"))) { throw "Portable ZIP verification failed." }
 
       - name: Save ImageRenamer-only handoff documents and updated source kit
         shell: pwsh
@@ -170,7 +171,7 @@ jobs:
             Copy-Item -LiteralPath $sourceDocument -Destination (Join-Path $PWD $name) -Force
           }
 
-          $updatedArchive = Join-Path $PWD "image-renamer-main-main.v2.0.105.zip"
+          $updatedArchive = Join-Path $PWD "image-renamer-main-main.v2.0.106.zip"
           $packageParent = Join-Path $PWD "bundle"
           $packageRoot = Join-Path $packageParent "image-renamer-main-main"
           if (!(Test-Path -LiteralPath $packageRoot -PathType Container)) {
@@ -192,18 +193,18 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add image-renamer-main-main.zip $documents
-          git commit -m "Save ImageRenamer v2.0.105 source and app-specific handoff [skip ci]"
+          git commit -m "Save ImageRenamer v2.0.106 source and app-specific handoff [skip ci]"
           if ($LASTEXITCODE -ne 0) { throw "Could not commit ImageRenamer source and handoff documents." }
           git push origin "HEAD:$env:GITHUB_REF_NAME"
           if ($LASTEXITCODE -ne 0) { throw "Could not push ImageRenamer source and handoff documents to the work branch." }
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ImageRenamer-v2.0.105-Release
+          name: ImageRenamer-v2.0.106-Release
           path: |
-            release/ImageRenamer-Native-v2.0.105.exe
-            release/ImageRenamer-Native-v2.0.105-Portable.zip
-            release/ImageRenamer-Native-v2.0.105-Source.zip
+            release/ImageRenamer-Native-v2.0.106.exe
+            release/ImageRenamer-Native-v2.0.106-Portable.zip
+            release/ImageRenamer-Native-v2.0.106-Source.zip
             release/BUILD-INFO.txt
             release/SHA256.txt
             release/ctest-results.txt
