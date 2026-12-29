@@ -27,6 +27,32 @@ Edit-Source "packaging/ImageRenamer-Native.iss" '#define AppVersion "2.0.105"' '
 Edit-Source "packaging/ImageRenamer-Native.iss" '#define AppExe "ImageRenamer-Native-v2.0.105.exe"' '#define AppExe "ImageRenamer.exe"' 'installer uses stable executable filename'
 Edit-Source "packaging/ImageRenamer-Native.iss" 'OutputBaseFilename=ImageRenamer-Native-v{#AppVersion}-Setup' 'OutputBaseFilename=ImageRenamer-Setup' 'stable installer filename'
 
+# Keep the standalone source's own CI workflow aligned with the stable CMake output filename.
+$buildWorkflowPath = Join-Path $ProjectRoot ".github/workflows/build-windows.yml"
+if (!(Test-Path -LiteralPath $buildWorkflowPath -PathType Leaf)) { throw "Source Windows build workflow is missing." }
+$buildWorkflow = Read-TextLf $buildWorkflowPath
+$workflowReplacements = @(
+    @("build/Release/ImageRenamer-Native-v2.0.87.exe", "build/Release/ImageRenamer.exe", 2),
+    @("ImageRenamer-Native-v2.0.87-Windows-x64.zip", "ImageRenamer-Windows-x64.zip", 2),
+    @("ImageRenamer-Native-v2.0.87-Source.zip", "ImageRenamer-Source.zip", 2),
+    @("ImageRenamer-Native-v2.0.87-Windows-x64", "ImageRenamer-Windows-x64", 1),
+    @("ImageRenamer-Native-v2.0.87-Source", "ImageRenamer-Source", 1)
+)
+foreach ($replacement in $workflowReplacements) {
+    $old = [string]$replacement[0]
+    $new = [string]$replacement[1]
+    $expected = [int]$replacement[2]
+    $count = [regex]::Matches($buildWorkflow, [regex]::Escape($old)).Count
+    if ($count -ne $expected) {
+        throw "Expected $expected occurrence(s) of '$old' in build-windows.yml; found $count."
+    }
+    $buildWorkflow = $buildWorkflow.Replace($old, $new)
+}
+if ($buildWorkflow.Contains("ImageRenamer-Native-v2.0.87")) { throw "Stale versioned output name remains in build-windows.yml." }
+if (!$buildWorkflow.Contains('build/Release/ImageRenamer.exe')) { throw "Standalone build workflow does not target ImageRenamer.exe." }
+Write-TextLf $buildWorkflowPath $buildWorkflow
+
+
 # Human-readable release notes in the source kit.
 $readmePath = Join-Path $ProjectRoot "README.md"
 $readme = Read-TextLf $readmePath
@@ -55,6 +81,7 @@ Edit-Source "IMAGE-RENAMER-HANDOFF-JA.md" '# Image Renamer Native — 完全開�
 - 設定ウィンドウのタイトルバーを ImageRenamer.v2.0.107 -設定 に変更。メイン画面のアプリタイトルと各種通知の既存構造は維持し、設定画面で正確な製品バージョンを確認可能にする。
 - ソートメニューの選択アクセントをピンク RGB(255,105,180) に変更し、ホバー色も暗いピンク系 RGB(49,35,44) に調整。半透明の黒背景・白文字・項目・ソート処理を維持。
 - インストーラー定義の実行ファイル名も ImageRenamer.exe に合わせ、将来インストーラーをビルドしても別名EXEを作成しない。
+- ソース同梱の .github/workflows/build-windows.yml も固定EXE名と固定ZIP名に同期し、古いv2.0.87への参照が残って別経路のビルドが失敗する回帰を防ぐ。
 - 検証対象：CMakeバージョン、EXEの固定名、設定タイトルの文字列、ピンクのアクセント定数、v2.0.105/106のソート・選択機能、設定画面と既存データの互換性。
 - 未確認事項：透過色・ホバー・実際のWindowsタイトルバーの目視確認はCIと区別する。Windows CIでビルド／CTest／起動／パッケージ検証を行う。
 
@@ -66,6 +93,7 @@ Edit-Source "IMAGE-RENAMER-DEVELOPMENT-LOG-JA.md" '# Image Renamer Native — �
 - 要望：ソートメニューのアクセントを緑からピンクへ変更。EXEの名前からバージョン表記を外して ImageRenamer.exe に固定し、バージョンは設定ウィンドウのタイトルバーに表示する。
 - 原因／理由：バージョン付きEXE名ではアップデートごとにショートカットのリンク先が変わる。選択状態のアクセントは旧実装で緑だった。
 - 修正：CMakeのOUTPUT_NAMEを ImageRenamer に固定。製品バージョンは2.0.107のまま維持。設定タイトルを ImageRenamer.v2.0.107 -設定 にし、ソートのアクセントをRGB(255,105,180)、ホバーをRGB(49,35,44)へ変更。Inno Setup定義のAppExeも固定名へ同期。
+- ソース同梱の build-windows.yml に残っていたv2.0.87のEXE／ZIP名を固定名へ更新し、別経路のCIが旧ファイルを参照して失敗しないようにした。
 - 影響範囲：出力EXEのファイル名、設定ウィンドウタイトル文字列、ソートメニューの色だけ。ソート基準・左クリックでの昇降順切替・選択ショートカット・セッション保存形式・設定データの保存先は変更しない。
 - 回帰防止：Windows CIにバージョンと出力名の検査、設定タイトル・ピンク色定数のソースガード、ビルド、CTest、起動スモーク、ZIP内EXE名検査を追加。
 - 未検証事項：Windowsデスクトップ上で既存ショートカットから更新後の同名EXEが起動すること、半透明・ホバー色を実際の画面で見ること。CPU・メモリ実測は行わない。
@@ -101,5 +129,8 @@ if (!$main.Contains('RGB(255, 105, 180)')) { throw "Pink sort accent is missing.
 if (!$main.Contains('RGB(49, 35, 44)')) { throw "Pink-toned hover color is missing." }
 if ($main.Contains('RGB(105, 218, 135)')) { throw "Old green sort accent remains." }
 if (!$installer.Contains('#define AppExe "ImageRenamer.exe"')) { throw "Installer does not reference the stable executable filename." }
+$buildWorkflow = Read-TextLf (Join-Path $ProjectRoot ".github/workflows/build-windows.yml")
+if ($buildWorkflow.Contains("ImageRenamer-Native-v2.0.87")) { throw "Legacy versioned executable paths remain in build-windows.yml." }
+if (!$buildWorkflow.Contains("build/Release/ImageRenamer.exe")) { throw "build-windows.yml must use the stable EXE filename." }
 if (!$main.Contains('ShowCustomSortDropdown(hwnd_, screenPoint, checkedIndex)')) { throw "The custom sort dropdown call is missing." }
 Write-Host "Applied v2.0.107 pink sort accent, stable ImageRenamer.exe, and versioned settings title."
