@@ -102,15 +102,15 @@ int ShowCustomSortDropdown(HWND owner, POINT screenPoint, int checkedIndex) {
     wc.hbrBackground = static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)); wc.lpszClassName = className;
     if (!RegisterClassExW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return -1;
     const int sw = GetSystemMetrics(SM_CXSCREEN), sh = GetSystemMetrics(SM_CYSCREEN);
-    screenPoint.x = (std::max)(0, (std::min)(screenPoint.x, sw - kSortDropdownWidth));
-    screenPoint.y = (std::max)(0, (std::min)(screenPoint.y, sh - kSortDropdownHeight));
+    screenPoint.x = static_cast<LONG>((std::max)(0, (std::min)(static_cast<int>(screenPoint.x), sw - kSortDropdownWidth)));
+    screenPoint.y = static_cast<LONG>((std::max)(0, (std::min)(static_cast<int>(screenPoint.y), sh - kSortDropdownHeight)));
     SortDropdownState state{}; state.checkedIndex = checkedIndex;
     HWND popup = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_TOPMOST, className, L"", WS_POPUP,
         screenPoint.x, screenPoint.y, kSortDropdownWidth, kSortDropdownHeight, owner, nullptr, instance, &state);
     if (!popup) return -1;
     if (!SetLayeredWindowAttributes(popup, 0, 226, LWA_ALPHA)) { DestroyWindow(popup); return -1; }
     HRGN rounded = CreateRoundRectRgn(0, 0, kSortDropdownWidth + 1, kSortDropdownHeight + 1, 12, 12);
-    if (rounded) SetWindowRgn(popup, rounded, FALSE);
+    if (rounded && !SetWindowRgn(popup, rounded, FALSE)) DeleteObject(rounded);
     ShowWindow(popup, SW_SHOWNORMAL); SetForegroundWindow(popup); SetFocus(popup); SetCapture(popup);
     MSG message{};
     while (!state.done && IsWindow(popup)) {
@@ -188,6 +188,7 @@ Edit-Source "IMAGE-RENAMER-DEVELOPMENT-LOG-JA.md" '# Image Renamer Native — �
 - 検証：Windows x64 Releaseビルド、CTest、起動スモークテスト、ZIP整合性、ハッシュ検証をCIで実行。GUIの実際の透過度・ホバー視認性は手動実機確認が必要。
 
 '@ 'development log v2.0.106 entry'
+Edit-Source "IMAGE-RENAMER-REGRESSION-LEDGER-JA.md" '現行製品：v2.0.105' '現行製品：v2.0.106' 'regression ledger product version'
 Edit-Source "IMAGE-RENAMER-REGRESSION-LEDGER-JA.md" '# Image Renamer Native — 再発・失敗・回帰防止台帳' @'
 # Image Renamer Native — 再発・失敗・回帰防止台帳
 
